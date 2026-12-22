@@ -1,0 +1,103 @@
+import mjs from "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs?url";
+import wasmURL from "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm?url";
+export function surface(w, h) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return c.getContext("2d");
+}
+export function paint(img, values = {}) {
+  const {
+    Brightness: b = 0,
+    Contrast: c = 0,
+    Highlights: h = 0,
+    Shadows: s = 0,
+    Temperature: t = 0,
+    Tint: i = 0,
+    Saturation: a = 0,
+    Vibrance: v = 0,
+    Blur: r = 0,
+    Vignette: g = 0,
+    Exposure: e = 0,
+  } = values;
+  const { width: w, height: y } = img,
+    ctx = surface(w, y);
+  if (r) ctx.filter = "blur(" + r / 5 + "px)";
+  ctx.drawImage(img, 0, 0);
+  const frame = ctx.getImageData(0, 0, w, y),
+    d = frame.data,
+    k = 2 ** (e / 50),
+    factor = 2 ** (c / 75);
+  for (let j = 0; j < d.length; j += 4) {
+    const R = d[j],
+      G = d[j + 1],
+      B = d[j + 2],
+      l = 0.299 * R + 0.587 * G + 0.114 * B,
+      f = l / 255;
+    const light =
+      (l * k - 128) * factor + 128 + b + h * f * f + s * (1 - f) * (1 - f);
+    const sat =
+      (1 +
+        a / 100 +
+        (v / 100) * (1 - (Math.max(R, G, B) - Math.min(R, G, B)) / 255)) *
+      factor *
+      k;
+    d[j] = light + (R - l) * sat + t * 0.6 + i * 0.2;
+    d[j + 1] = light + (G - l) * sat - i * 0.5;
+    d[j + 2] = light + (B - l) * sat - t * 0.6 + i * 0.2;
+  }
+  ctx.putImageData(frame, 0, 0);
+  if (g) {
+    ctx.filter = "none";
+    ctx.globalCompositeOperation = "source-atop";
+    ctx.scale(w, y);
+    let gradient = ctx.createRadialGradient(0.5, 0.5, 0.15, 0.5, 0.5, 0.71);
+    gradient.addColorStop(0, "transparent");
+    gradient.addColorStop(1, "rgba(0,0,0," + g / 100 + ")");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 1, 1);
+  }
+  return ctx.canvas;
+}
+let session;
+export async function cut(img, tolerance) {
+  const { width, height } = img,
+    ctx = surface(width, height);
+  ctx.drawImage(img, 0, 0);
+  if (tolerance) {
+    const frame = ctx.getImageData(0, 0, width, height),
+      d = frame.data;
+    for (let j = 0; j < d.length; j += 4)
+      if (Math.hypot(d[j] - d[0], d[j + 1] - d[1], d[j + 2] - d[2]) < tolerance)
+        d[j + 3] = 0;
+    ctx.putImageData(frame, 0, 0);
+  } else {
+    const ort = await import("onnxruntime-web/wasm");
+    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.wasmPaths = {
+      wasm: new URL(wasmURL, location.href).href,
+      mjs: new URL(mjs, location.href).href,
+    };
+    session ??= await ort.InferenceSession.create("/modnet.onnx", {
+      executionProviders: ["wasm"],
+    });
+    const n = 512,
+      len = n * n,
+      m = surface(n, n);
+    m.drawImage(img, 0, 0, n, n);
+    const f = m.getImageData(0, 0, n, n),
+      x = new Float32Array(len * 3);
+    for (let j = 0; j < len; j++)
+      for (let c = 0; c < 3; c++)
+        x[c * len + j] = f.data[4 * j + c] / 127.5 - 1;
+    const result = await session.run({
+      [session.inputNames[0]]: new ort.Tensor("float32", x, [1, 3, n, n]),
+    });
+    const alpha = result[session.outputNames[0]].data;
+    for (let j = 0; j < len; j++) f.data[4 * j + 3] = 255 * alpha[j];
+    m.putImageData(f, 0, 0);
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(m.canvas, 0, 0, width, height);
+  }
+  return ctx.canvas.toDataURL();
+}
