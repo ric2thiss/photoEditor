@@ -51,10 +51,41 @@ try {
   await p.getByTitle("Undo stroke").click();
   assert.deepEqual(await pixel(), original);
   await p.getByTitle("Redo stroke").click();
+  await click("Blue");
   await click("Apply changes");
   await p.locator(".shade").waitFor({ state: "hidden" });
+  async function exportedCenter() {
+    await click("Export");
+    const png = await download("Download PNG");
+    return p.evaluate(async (data) => {
+      const im = new Image();
+      im.src = "data:image/png;base64," + data;
+      await im.decode();
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.drawImage(im, -im.width / 2, -im.height / 2);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+    }, png.toString("base64"));
+  }
+  assert.deepEqual(await exportedCenter(), [0, 102, 204, 255]);
+  const sample = await p.evaluate(() => {
+    const c = document.createElement("canvas"),
+      ctx = c.getContext("2d");
+    ctx.fillStyle = "#129944";
+    ctx.fillRect(0, 0, c.width, c.height);
+    return c.toDataURL().split(",")[1];
+  });
+  await p
+    .locator("aside input[type=file]")
+    .setInputFiles({
+      name: "green.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(sample, "base64"),
+    });
+  await p.getByText("Photo background", { exact: true }).waitFor();
+  assert.deepEqual(await exportedCenter(), [18, 153, 68, 255]);
   const cutout = await download("Save project");
-  assert.ok(JSON.parse(cutout).layers[0].original);
+  assert.ok(JSON.parse(cutout).layers[1].original);
+  assert.ok(JSON.parse(cutout).layers[0].backdrop);
   await p.reload();
   await p.getByRole("slider", { name: "Brightness" }).waitFor();
   const openMask = p.waitForEvent("filechooser");
@@ -70,6 +101,13 @@ try {
   await p.waitForFunction(
     () => !document.querySelector('[aria-label="Undo"]').disabled,
   );
+  assert.deepEqual(await exportedCenter(), [18, 153, 68, 255]);
+  await click("Layers");
+  await click("White");
+  assert.deepEqual(await exportedCenter(), [255, 255, 255, 255]);
+  await click("Red");
+  assert.deepEqual(await exportedCenter(), [220, 32, 39, 255]);
+  await click("Transparent");
   await click("Remove BG");
   await click("Erase & restore");
   assert.equal((await pixel())[3], 0);

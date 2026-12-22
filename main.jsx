@@ -1,5 +1,6 @@
 import { keys, shortcuts, paths, Outline, extract, enhance } from "./extras";
 import Refine from "./Refine";
+import Background from "./Background";
 import { Lasso, ScanSearch, Keyboard } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -136,7 +137,33 @@ Object.assign(FabricObject.ownDefaults, {
 });
 const objects = () => canvas?.getObjects() || [],
   selected = () => canvas?.getActiveObject(),
-  current = () => selected() || objects().find((o) => o.visible);
+  current = () =>
+    selected() ||
+    objects().find((o) => o.visible && !o.backdrop) ||
+    objects().find((o) => o.visible);
+function backgroundValue() {
+  return (
+    objects().find((o) => o.backdrop && o.visible) ||
+    canvas?.backgroundColor ||
+    ""
+  );
+}
+async function loadBackdrop(file) {
+  const layer = await picture(await read(file));
+  layer.label = "Photo background";
+  layer.backdrop = true;
+  return layer;
+}
+function setBackdrop(choice) {
+  const old = objects().find((o) => o.backdrop);
+  if (old) canvas.remove(old);
+  canvas.backgroundColor = typeof choice === "string" ? choice : "";
+  if (choice?.srcData) {
+    choice.scale(Math.max(W / choice.width, H / choice.height));
+    canvas.insertAt(0, choice);
+    canvas.centerObject(choice);
+  }
+}
 function read(file) {
   return new Promise((res, rej) => {
     let r = new FileReader();
@@ -169,6 +196,7 @@ function snapshot() {
         props,
         path: o.path,
         src: o.srcData,
+        backdrop: o.backdrop,
         original: o.original?.srcData,
         grade: o.grade,
       };
@@ -239,6 +267,7 @@ async function restore(doc) {
         throw Error("Invalid layer");
       if (l.type === "image") {
         let o = await picture(l.src);
+        if (l.backdrop === true) o.backdrop = true;
         if (l.original) {
           const source = await picture(l.original);
           if (source.width !== o.width || source.height !== o.height)
@@ -467,14 +496,17 @@ function App() {
       F("Crop");
     }
   }
-  function replaceCutout(makeImage, refine = false) {
+  function replaceCutout(makeImage, refine = false, choice) {
     D("");
     run(async () => {
-      const pic = await picture(await makeImage());
-      img.original ??= { srcData: img.srcData, base: img.base };
-      img.base = pic.base;
-      img.srcData = pic.srcData;
-      grade(img, img.grade);
+      if (makeImage) {
+        const pic = await picture(await makeImage());
+        img.original ??= { srcData: img.srcData, base: img.base };
+        img.base = pic.base;
+        img.srcData = pic.srcData;
+        grade(img, img.grade);
+      }
+      if (choice !== undefined) setBackdrop(choice);
       loading = false;
       commit();
       panel("Layers");
@@ -1434,33 +1466,15 @@ function App() {
                 </>
               )}
               <hr />
-              <label>
-                Canvas background
-                <input
-                  type="color"
-                  value={canvas.backgroundColor || "#ffffff"}
-                  onChange={(e) => {
-                    canvas.backgroundColor = e.target.value;
-                    commit();
-                  }}
-                />
-              </label>
-              <button
-                onClick={() => {
-                  canvas.backgroundColor = "";
+              <h3>Canvas background</h3>
+              <Background
+                value={backgroundValue()}
+                load={loadBackdrop}
+                onChange={(choice) => {
+                  setBackdrop(choice);
                   commit();
                 }}
-              >
-                Transparent
-              </button>
-              <button
-                onClick={() => {
-                  canvas.backgroundColor = "#ffffff";
-                  commit();
-                }}
-              >
-                White
-              </button>
+              />
             </>
           )}
         </div>
@@ -1483,7 +1497,11 @@ function App() {
                 img={img}
                 Slider={Slider}
                 cancel={() => D("")}
-                apply={(url) => replaceCutout(() => url)}
+                background={backgroundValue()}
+                load={loadBackdrop}
+                apply={(url, choice) =>
+                  replaceCutout(url ? () => url : null, false, choice)
+                }
               />
             )}
             {dialog === "File" && (

@@ -733,3 +733,58 @@ article.refine {
     height: 45dvh;
   }
 }
+
+.backdropPicker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.backdropPicker button,
+.backdropPicker label {
+  font-size: 12px;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  cursor: pointer;
+  min-height: 34px;
+}
+.backdropPicker button[aria-pressed="true"] {
+  background: var(--active);
+  border-color: var(--muted);
+}
+.backdropPicker button span {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid #8888;
+  background: repeating-conic-gradient(white 0 25%, #aaa 0 50%) 0/8px 8px;
+}
+.backdropPicker input[type="color"] {
+  padding: 0;
+  margin: 0;
+  width: 26px;
+  height: 20px;
+  cursor: pointer;
+}
+.backdropPicker input[hidden] {
+  display: none;
+}
+.previewBackdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.brushView canvas {
+  position: relative;
+}
+@media (min-width: 741px) {
+  .brushView {
+    height: clamp(180px, calc(88dvh - 240px), 70dvh);
+  }
+}

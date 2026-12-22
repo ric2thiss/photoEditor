@@ -15,6 +15,10 @@ Use Node 22.16 or newer. Run `npm ci` and `npm run dev`, then open the localhost
 - Export creates a flattened PNG, JPEG or WebP. Transparent areas turn white in JPEG.
 - Photos and project contents stay in the browser session unless downloaded. Closing or refreshing discards unsaved edits. Only the selected theme is stored in localStorage.
 
+## Photo backgrounds
+
+After Remove BG, choose White, Blue, Red, a custom color, Transparent or Upload background in Refine edges. Select Apply changes. You can also switch backgrounds directly in Layers. Image backgrounds are centered and scaled to cover the canvas. Edges may be cropped. The uploaded image stays in a separate layer in the local project. Changing the background replaces that layer. Check the destination’s ID photo requirements before submitting an edited photo.
+
 ## Studio tools
 
 - Press ? for the shortcut list. Ctrl + scroll over the workspace zooms between 1% and 1600%. Use 0 to fit, 1 for actual size and H to pan.
@@ -28,6 +32,7 @@ Use Node 22.16 or newer. Run `npm ci` and `npm run dev`, then open the localhost
 
 - [Sample landscape from Unsplash](https://images.unsplash.com/photo-1470770841072-f978cf4d019e) under the [Unsplash License](https://unsplash.com/license).
 - [MODNet](https://github.com/ZHKKKe/MODNet) by Zhang et al., [quantized ONNX weights from Xenova](https://huggingface.co/Xenova/modnet), Apache 2.0. See MODNet-LICENSE.txt. The model and runtime are served locally.
+
 
 
 

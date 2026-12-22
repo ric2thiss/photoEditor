@@ -40,7 +40,16 @@ function segment(ctx, original, stroke, a, b) {
   ctx.putImageData(frame, x, y);
 }
 
-export default function Refine({ img, Slider, apply, cancel }) {
+import Background from "./Background";
+export default function Refine({
+  img,
+  Slider,
+  apply,
+  cancel,
+  background,
+  load,
+}) {
+  const [choice, setChoice] = useState(background);
   const ref = useRef(),
     viewport = useRef(),
     ring = useRef(),
@@ -54,6 +63,7 @@ export default function Refine({ img, Slider, apply, cancel }) {
     [, render] = useState(0);
   const { width: w, height: h } = img.base;
   const state = data.current;
+  const changed = choice !== background || state.strokes.length > 0;
   function fit() {
     const el = viewport.current;
     setScale(
@@ -195,11 +205,21 @@ export default function Refine({ img, Slider, apply, cancel }) {
           <Plus />
         </button>
       </div>
+      <Background value={choice} onChange={setChoice} load={load} />
       <div className="brushView" ref={viewport}>
         <div
           className="board"
-          style={{ width: w * scale, height: h * scale, overflow: "hidden" }}
+          style={{
+            width: w * scale,
+            height: h * scale,
+            overflow: "hidden",
+            background:
+              typeof choice === "string" && choice ? choice : undefined,
+          }}
         >
+          {choice?.srcData && (
+            <img alt="" className="previewBackdrop" src={choice.srcData} />
+          )}
           <canvas
             aria-label="Refine mask"
             width={w}
@@ -227,13 +247,16 @@ export default function Refine({ img, Slider, apply, cancel }) {
         />
         <Slider name="Softness" min={0} value={soft} onChange={setSoft} />
         <div className="brushBar">
-          <button onClick={cancel}>
-            {state.strokes.length ? "Cancel strokes" : "Done"}
-          </button>
+          <button onClick={cancel}>{changed ? "Cancel" : "Done"}</button>
           <button
             className="solid"
-            disabled={!state.strokes.length}
-            onClick={() => apply(ref.current.toDataURL())}
+            disabled={!changed}
+            onClick={() =>
+              apply(
+                state.strokes.length ? ref.current.toDataURL() : null,
+                choice === background ? undefined : choice,
+              )
+            }
           >
             Apply changes
           </button>
