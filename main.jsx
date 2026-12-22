@@ -1,4 +1,5 @@
 import { keys, shortcuts, paths, Outline, extract, enhance } from "./extras";
+import Refine from "./Refine";
 import { Lasso, ScanSearch, Keyboard } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -168,6 +169,7 @@ function snapshot() {
         props,
         path: o.path,
         src: o.srcData,
+        original: o.original?.srcData,
         grade: o.grade,
       };
     }),
@@ -237,6 +239,12 @@ async function restore(doc) {
         throw Error("Invalid layer");
       if (l.type === "image") {
         let o = await picture(l.src);
+        if (l.original) {
+          const source = await picture(l.original);
+          if (source.width !== o.width || source.height !== o.height)
+            throw Error("Original image size mismatch");
+          o.original = { srcData: l.original, base: source.base };
+        }
         grade(o, l.grade || {});
         return o.set(p);
       }
@@ -360,7 +368,7 @@ function Slider({
     <div
       className="slider"
       onDoubleClick={() => {
-        onChange(0);
+        onChange(Math.max(min, 0));
         onEnd?.();
       }}
     >
@@ -459,6 +467,20 @@ function App() {
       F("Crop");
     }
   }
+  function replaceCutout(makeImage, refine = false) {
+    D("");
+    run(async () => {
+      const pic = await picture(await makeImage());
+      img.original ??= { srcData: img.srcData, base: img.base };
+      img.base = pic.base;
+      img.srcData = pic.srcData;
+      grade(img, img.grade);
+      loading = false;
+      commit();
+      panel("Layers");
+      if (refine) D("Refine edges");
+    });
+  }
   function modal(t) {
     D(t);
     S([W, H]);
@@ -533,6 +555,7 @@ function App() {
         openFile(new File([b], "Alpine Retreat.jpg", { type: "image/jpeg" })),
       );
     window.addEventListener("paste", (e) => {
+      if (document.querySelector(".shade")) return;
       if (
         selected()?.isEditing ||
         e.target.matches?.("input:not([type=range]),textarea")
@@ -548,6 +571,7 @@ function App() {
     window.ondragover = (e) => e.preventDefault();
     window.ondrop = (e) => {
       e.preventDefault();
+      if (document.querySelector(".shade")) return;
       const f = e.dataTransfer.files[0];
       if (f) {
         panel("Adjust");
@@ -1383,6 +1407,7 @@ function App() {
                           ? await picture(img.srcData)
                           : await o.clone();
                         if (img) {
+                          c.original = img.original;
                           c.set(snapshot().layers[objects().indexOf(o)].props);
                           grade(c, img.grade);
                         }
@@ -1444,14 +1469,23 @@ function App() {
         <div
           className="shade"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) D("");
+            if (e.target === e.currentTarget && dialog !== "Refine edges")
+              D("");
           }}
         >
-          <article>
+          <article className={dialog === "Refine edges" ? "refine" : ""}>
             <div className="row">
               <h2>{dialog}</h2>
               <Icon icon={X} label="Close" onClick={() => D("")} />
             </div>
+            {dialog === "Refine edges" && img && (
+              <Refine
+                img={img}
+                Slider={Slider}
+                cancel={() => D("")}
+                apply={(url) => replaceCutout(() => url)}
+              />
+            )}
             {dialog === "File" && (
               <>
                 <button onClick={() => modal("New document")}>
@@ -1537,6 +1571,10 @@ function App() {
                   tuned for people. Color matching removes pixels similar to the
                   top-left corner.
                 </p>
+                <button className="outline" onClick={() => D("Refine edges")}>
+                  <Brush />
+                  Erase &amp; restore
+                </button>
                 {[-1, 0, tol].map((n, j) => (
                   <React.Fragment key={j}>
                     {j === 2 && (
@@ -1550,18 +1588,9 @@ function App() {
                     )}
                     <button
                       className={j ? "outline" : "solid"}
-                      onClick={() => {
-                        D("");
-                        run(async () => {
-                          const pic = await picture(await cut(img.base, n));
-                          img.base = pic.base;
-                          img.srcData = pic.srcData;
-                          grade(img, img.grade);
-                          loading = false;
-                          commit();
-                          panel("Layers");
-                        });
-                      }}
+                      onClick={() =>
+                        replaceCutout(() => cut(img.base, n), true)
+                      }
                     >
                       {j === 0
                         ? "Auto · Objects & animals"

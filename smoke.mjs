@@ -20,8 +20,66 @@ try {
     await click(name);
     return readFile(await (await f).path());
   };
+  await p.setViewportSize({ width: 1280, height: 690 });
+  const bar = () =>
+    p
+      .locator("nav")
+      .evaluate((n) => [
+        n.scrollWidth - n.clientWidth,
+        getComputedStyle(n).scrollbarWidth,
+        getComputedStyle(n).scrollbarColor,
+      ]);
+  const dark = await bar();
+  assert.deepEqual(dark.slice(0, 2), [0, "thin"]);
+  await click("Theme");
+  await click("Light");
+  assert.notEqual((await bar())[2], dark[2]);
+  await click("Dark");
+  await click("Close");
+  const mask = p.getByLabel("Refine mask");
+  const pixel = () =>
+    mask.evaluate((c) =>
+      Array.from(
+        c.getContext("2d").getImageData(c.width / 2, c.height / 2, 1, 1).data,
+      ),
+    );
+  await click("Remove BG");
+  await click("Erase & restore");
+  const original = await pixel();
+  await mask.click();
+  assert.equal((await pixel())[3], 0);
+  await p.getByTitle("Undo stroke").click();
+  assert.deepEqual(await pixel(), original);
+  await p.getByTitle("Redo stroke").click();
+  await click("Apply changes");
+  await p.locator(".shade").waitFor({ state: "hidden" });
+  const cutout = await download("Save project");
+  assert.ok(JSON.parse(cutout).layers[0].original);
+  await p.reload();
+  await p.getByRole("slider", { name: "Brightness" }).waitFor();
+  const openMask = p.waitForEvent("filechooser");
+  await click("Open photo or project");
+  await (
+    await openMask
+  ).setFiles({
+    name: "cutout.mikasa",
+    mimeType: "application/json",
+    buffer: cutout,
+  });
+  await button("Undo").waitFor();
+  await p.waitForFunction(
+    () => !document.querySelector('[aria-label="Undo"]').disabled,
+  );
+  await click("Remove BG");
+  await click("Erase & restore");
+  assert.equal((await pixel())[3], 0);
+  await click("Restore");
+  await mask.click();
+  assert.deepEqual(await pixel(), original);
+  await click("Apply changes");
   await click("Remove BG");
   await click("Remove portrait background");
+  await click("Done");
   await p.getByText("Canvas background").waitFor();
   await click("Undo");
   await p.locator(".shade").waitFor({ state: "hidden" });
@@ -114,9 +172,8 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "Passed local inference, undo, filter, layers, resize, paste and pixel-identical project round trip.",
+    "Passed mask erase and restore across project reload, scrollbar checks, local inference, undo, filter, layers, resize, paste and pixel-identical project round trip.",
   );
 } finally {
   await browser.close();
 }
-
