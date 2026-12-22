@@ -59,12 +59,13 @@ export function paint(img, values = {}) {
   }
   return ctx.canvas;
 }
-let session;
+const sessions = {};
 export async function cut(img, tolerance) {
   const { width, height } = img,
     ctx = surface(width, height);
   ctx.drawImage(img, 0, 0);
-  if (tolerance) {
+  const general = tolerance === -1;
+  if (tolerance > 0) {
     const frame = ctx.getImageData(0, 0, width, height),
       d = frame.data;
     for (let j = 0; j < d.length; j += 4)
@@ -78,10 +79,13 @@ export async function cut(img, tolerance) {
       wasm: new URL(wasmURL, location.href).href,
       mjs: new URL(mjs, location.href).href,
     };
-    session ??= await ort.InferenceSession.create("/modnet.onnx", {
-      executionProviders: ["wasm"],
-    });
-    const n = 512,
+    const session = (sessions[general] ??= await ort.InferenceSession.create(
+      general ? "/silueta.onnx" : "/modnet.onnx",
+      {
+        executionProviders: ["wasm"],
+      },
+    ));
+    const n = general ? 320 : 512,
       len = n * n,
       m = surface(n, n);
     m.drawImage(img, 0, 0, n, n);
@@ -89,12 +93,28 @@ export async function cut(img, tolerance) {
       x = new Float32Array(len * 3);
     for (let j = 0; j < len; j++)
       for (let c = 0; c < 3; c++)
-        x[c * len + j] = f.data[4 * j + c] / 127.5 - 1;
+        x[c * len + j] = general
+          ? (f.data[4 * j + c] / 255 - [0.485, 0.456, 0.406][c]) /
+            [0.229, 0.224, 0.225][c]
+          : f.data[4 * j + c] / 127.5 - 1;
     const result = await session.run({
       [session.inputNames[0]]: new ort.Tensor("float32", x, [1, 3, n, n]),
     });
     const alpha = result[session.outputNames[0]].data;
-    for (let j = 0; j < len; j++) f.data[4 * j + 3] = 255 * alpha[j];
+    let lo = 0,
+      hi = 1;
+    if (general) {
+      lo = 1;
+      hi = 0;
+      for (let v of alpha) {
+        lo = Math.min(lo, v);
+        hi = Math.max(hi, v);
+      }
+      if (hi - lo < 0.01)
+        throw Error("No distinct subject found. Try a closer selection.");
+    }
+    for (let j = 0; j < len; j++)
+      f.data[4 * j + 3] = (255 * (alpha[j] - lo)) / (hi - lo);
     m.putImageData(f, 0, 0);
     ctx.globalCompositeOperation = "destination-in";
     ctx.drawImage(m.canvas, 0, 0, width, height);

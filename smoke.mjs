@@ -58,7 +58,7 @@ try {
   await (
     await q
   ).setFiles({
-    name: "test.forma",
+    name: "test.mikasa",
     mimeType: "application/json",
     buffer: file,
   });
@@ -67,6 +67,51 @@ try {
   await p.getByText("Circle", { exact: true }).waitFor();
   await click("Export");
   assert.deepEqual((await download("Download PNG")).equals(png), true);
+  assert.equal(doc.mikasa, 1);
+  const legacy = p.waitForEvent("filechooser");
+  await click("Open photo or project");
+  delete doc.mikasa;
+  await (
+    await legacy
+  ).setFiles({
+    name: "legacy.forma",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({ ...doc, forma: 1, title: "Legacy test" }),
+    ),
+  });
+  await p.getByText("Legacy test").waitFor();
+  await p.keyboard.press("1");
+  await p.mouse.move(450, 320);
+  await p.keyboard.down("Control");
+  await p.mouse.wheel(0, -120);
+  await p.keyboard.up("Control");
+  await p.waitForFunction(
+    () => document.querySelector(".board").offsetWidth > 420,
+  );
+  await p.keyboard.press("l");
+  const box = await p.locator(".outlineTool").boundingBox();
+  await p.mouse.move(box.x + 100, box.y + 120);
+  await p.mouse.down();
+  for (const [x, y] of [
+    [230, 120],
+    [230, 240],
+    [100, 240],
+    [100, 120],
+  ])
+    await p.mouse.move(box.x + x, box.y + y, { steps: 4 });
+  await p.mouse.up();
+  await click("Copy selection");
+  await p.getByText("Selection", { exact: true }).waitFor();
+  await p.keyboard.press("e");
+  await click("Enhance resolution");
+  await p.getByText("826 × 1062 px").waitFor();
+  await p.keyboard.press("u");
+  await click("Star");
+  assert.equal(
+    JSON.parse(await download("Save project")).layers.at(-1).props.label,
+    "Star",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Passed local inference, undo, filter, layers, resize, paste and pixel-identical project round trip.",
@@ -74,3 +119,4 @@ try {
 } finally {
   await browser.close();
 }
+

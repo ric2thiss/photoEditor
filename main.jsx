@@ -1,3 +1,5 @@
+import { keys, shortcuts, paths, Outline, extract, enhance } from "./extras";
+import { Lasso, ScanSearch, Keyboard } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -68,6 +70,8 @@ const tools = {
   Adjust: SlidersHorizontal,
   Filters: Blend,
   Crop,
+  Select: Lasso,
+  Enhance: ScanSearch,
   Text: Type,
   Shapes,
   Draw: Brush,
@@ -110,7 +114,7 @@ const sizes = {
   Story: [1080, 1920],
   Landscape: [1920, 1080],
 };
-const themes = ["Graphite", "Paper", "Midnight", "Forest", "Plum"];
+const themes = ["Dark", "Light", "Midnight", "Forest", "Plum"];
 let canvas,
   W = 1800,
   H = 1200,
@@ -148,7 +152,7 @@ function save(url, name) {
 }
 function snapshot() {
   return {
-    forma: 1,
+    mikasa: 1,
     title,
     W,
     H,
@@ -212,8 +216,12 @@ function valid(w, h) {
   );
 }
 async function restore(doc) {
-  if (doc.forma !== 1 || !valid(doc.W, doc.H) || typeof doc.title !== "string")
-    throw Error("Invalid Forma project");
+  if (
+    (doc.mikasa ?? doc.forma) !== 1 ||
+    !valid(doc.W, doc.H) ||
+    typeof doc.title !== "string"
+  )
+    throw Error("Invalid Mikasa project");
   const layers = await Promise.all(
     doc.layers.map(async (l) => {
       const p = l.props;
@@ -281,7 +289,7 @@ function add(o, label) {
 async function openFile(file, layer = false) {
   if (!file) return;
   await run(async () => {
-    if (/\.(forma|json)$/i.test(file.name)) {
+    if (/\.(mikasa|forma|json)$/i.test(file.name)) {
       await restore(JSON.parse(await file.text()));
       fit();
     } else {
@@ -382,7 +390,11 @@ function App() {
   const [, draw] = useState(0),
     [tool, T] = useState("Adjust"),
     [dialog, D] = useState(""),
-    [theme, setTheme] = useState(localStorage.theme || themes[0]),
+    [theme, setTheme] = useState(
+      { Graphite: "Dark", Paper: "Light" }[localStorage.theme] ||
+        localStorage.theme ||
+        themes[0],
+    ),
     [message, M] = useState(""),
     [hand, P] = useState(false),
     [zoom, Z] = useState(1),
@@ -394,6 +406,10 @@ function App() {
     [format, E] = useState("PNG"),
     [quality, Q] = useState(95),
     [tol, L] = useState(60),
+    [points, setPoints] = useState([]),
+    [selection, setSelection] = useState("Lasso"),
+    [factor, setFactor] = useState(2),
+    [amount, setAmount] = useState(40),
     [collapsed, K] = useState(false);
   refresh = () => draw((n) => n + 1);
   notify = (m) => {
@@ -415,7 +431,25 @@ function App() {
         ),
       ),
     );
+  function magnify(mult, x, y) {
+    const v = view(),
+      b = v.querySelector(".board"),
+      rect = b.getBoundingClientRect(),
+      box = v.getBoundingClientRect();
+    x ??= box.left + box.width / 2;
+    y ??= box.top + box.height / 2;
+    const fx = (x - rect.left) / rect.width,
+      fy = (y - rect.top) / rect.height;
+    Z((n) => Math.min(16, Math.max(0.01, n * mult)));
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const r = b.getBoundingClientRect();
+        v.scrollBy(r.left + r.width * fx - x, r.top + r.height * fy - y);
+      }),
+    );
+  }
   function panel(t) {
+    setPoints([]);
     T(t);
     P(false);
     K(false);
@@ -445,7 +479,7 @@ function App() {
   function pick(layer) {
     let el = document.createElement("input");
     el.type = "file";
-    el.accept = "image/*" + (layer ? "" : ",.forma,.json");
+    el.accept = "image/*" + (layer ? "" : ",.mikasa,.forma,.json");
     el.onchange = () => {
       panel(layer ? "Layers" : "Adjust");
       openFile(el.files[0], layer);
@@ -471,7 +505,28 @@ function App() {
       "selection:cleared",
     ])
       canvas.on(e, refresh);
-    new ResizeObserver(fit).observe(view());
+    let lastWidth = 0,
+      lastHeight = 0;
+    new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (
+        Math.abs(lastWidth - width) > 25 ||
+        Math.abs(lastHeight - height) > 25
+      ) {
+        lastWidth = width;
+        lastHeight = height;
+        fit();
+      }
+    }).observe(view());
+    window.addEventListener(
+      "wheel",
+      (e) => {
+        if ((!e.ctrlKey && !e.metaKey) || !e.target.closest("section")) return;
+        e.preventDefault();
+        magnify(Math.exp(-Math.sign(e.deltaY) * 0.17), e.clientX, e.clientY);
+      },
+      { passive: false },
+    );
     fetch("/Lakeside.jpg")
       .then((r) => r.blob())
       .then((b) =>
@@ -506,6 +561,7 @@ function App() {
     canvas.selectionKey = null;
     window.onkeydown = (e) => {
       if (e.key === "Escape") {
+        setPoints([]);
         D("");
         P(false);
         return;
@@ -514,9 +570,15 @@ function App() {
         dialog ||
         loading ||
         selected()?.isEditing ||
-        e.target.matches("input,select,textarea")
+        e.target.matches("input:not([type=range]),select,textarea")
       )
         return;
+      const key = e.key.toUpperCase();
+      if (["+", "=", "-"].includes(key)) {
+        e.preventDefault();
+        magnify(key === "-" ? 0.8 : 1.25);
+        return;
+      }
       if (e.ctrlKey || e.metaKey) {
         if (["z", "y", "s", "o"].includes(e.key.toLowerCase())) {
           e.preventDefault();
@@ -525,6 +587,25 @@ function App() {
           else historyMove(e.key === "z" && !e.shiftKey);
         }
       } else if (e.key === "Delete" && selected()) remove();
+      else if (!e.altKey) {
+        const t = Object.keys(keys).find((t) => keys[t] === key);
+        if (t) panel(t);
+        else
+          ({
+            V: () => panel("Adjust"),
+            H: () => P((h) => !h),
+            R: () => modal("Resize"),
+            G: () =>
+              img
+                ? D("Remove background")
+                : notify("Select a photo layer first"),
+            M: () => D("Theme"),
+            X: () => D("Export"),
+            0: fit,
+            1: () => Z(1),
+            "?": () => D("Shortcuts"),
+          })[key]?.();
+      }
     };
   });
   useEffect(() => {
@@ -538,7 +619,7 @@ function App() {
     const link = URL.createObjectURL(
       new Blob([JSON.stringify(snapshot())], { type: "application/json" }),
     );
-    save(link, title + ".forma");
+    save(link, title + ".mikasa");
     setTimeout(() => URL.revokeObjectURL(link), 10000);
     D("");
   }
@@ -681,9 +762,9 @@ function App() {
         value={color}
         onChange={(e) => {
           C(e.target.value);
-          if (selected() && !img && tool !== "Draw")
+          if (selected() && !img && !["Draw", "Select"].includes(tool))
             change(
-              o.type === "path"
+              o.type === "path" && !o.fill
                 ? { stroke: e.target.value }
                 : { fill: e.target.value },
             );
@@ -711,9 +792,11 @@ function App() {
       <header>
         <div className="brand">
           <svg width="30" height="30" viewBox="0 0 30 30" fill="currentColor">
-            <path d="M1 27 13 3h8L9 27zm11 0L24 3h5l-3 7h-1l-3 6h6l-3 6h-6l-2.5 5z" />
+            <path d="M1 26V4h5l9 12 9-12h5v22h-6V14l-8 11-8-11v12Z" />
           </svg>
-          Forma
+          <span>
+            Mikasa <small>Fine Arts Studio</small>
+          </span>
         </div>
         <button onClick={() => D("File")}>
           File
@@ -737,6 +820,11 @@ function App() {
           <Pencil />
         </button>
         <div className="push" />
+        <Icon
+          icon={Keyboard}
+          label="Shortcuts"
+          onClick={() => D("Shortcuts")}
+        />
         <Icon icon={Palette} label="Theme" onClick={() => D("Theme")} />
         <i />
         <button
@@ -757,6 +845,7 @@ function App() {
           <React.Fragment key={t}>
             {t === "Text" && <hr />}
             <button
+              title={t + " (" + keys[t] + ")"}
               className={tool === t && !collapsed ? "active" : ""}
               onClick={() => panel(t)}
             >
@@ -776,11 +865,11 @@ function App() {
         <div className="bar">
           <Icon
             icon={MousePointer2}
-            label="Select"
+            label="Move layer"
             className={!hand && tool !== "Draw" ? "active" : ""}
             onClick={() => {
               P(false);
-              if (tool === "Draw") panel("Adjust");
+              if (["Draw", "Select"].includes(tool)) panel("Adjust");
             }}
           />
           <Icon
@@ -838,6 +927,15 @@ function App() {
             style={{ pointerEvents: hand ? "none" : "auto" }}
           >
             <canvas id="art" />
+            {tool === "Select" && img && (
+              <Outline
+                w={W}
+                h={H}
+                points={points}
+                set={setPoints}
+                mode={selection}
+              />
+            )}
             {tool === "Crop" && !dialog && valid(w, h) && (
               <div
                 className="crop"
@@ -856,17 +954,9 @@ function App() {
             {W} × {H} px
           </span>
           <div className="zoom">
-            <Icon
-              label="Zoom out"
-              icon={Minus}
-              onClick={() => Z(Math.max(0.01, zoom / 1.25))}
-            />
+            <Icon label="Zoom out" icon={Minus} onClick={() => magnify(0.8)} />
             <button onClick={() => Z(1)}>{Math.round(zoom * 100)}%</button>
-            <Icon
-              label="Zoom in"
-              icon={Plus}
-              onClick={() => Z(Math.min(6, zoom * 1.25))}
-            />
+            <Icon label="Zoom in" icon={Plus} onClick={() => magnify(1.25)} />
             <i />
             <Icon label="Fit to screen" icon={Scan} onClick={fit} />
           </div>
@@ -1072,6 +1162,31 @@ function App() {
           {tool === "Shapes" && (
             <>
               {ink}
+              <div className="grid shapes">
+                {Object.entries(paths).map(([name, path]) => (
+                  <button
+                    key={name}
+                    onClick={() => {
+                      let shape = new Path(path, {
+                        fill: color,
+                        strokeWidth: 0,
+                      });
+                      shape.scaleToWidth(Math.min(W, H) / 3);
+                      add(shape, name);
+                    }}
+                  >
+                    <svg
+                      viewBox="-4 -4 108 108"
+                      width="38"
+                      height="38"
+                      fill="currentColor"
+                    >
+                      <path d={path} />
+                    </svg>
+                    {name}
+                  </button>
+                ))}
+              </div>
               {[Rect, Ellipse, Triangle].map((Shape, j) => {
                 let name = ["Rectangle", "Circle", "Triangle"][j],
                   r = Math.min(W, H) / 6;
@@ -1098,6 +1213,115 @@ function App() {
               })}
             </>
           )}
+          {tool === "Enhance" && (
+            <>
+              <p>
+                Upscale and sharpen the visible canvas. Original layers stay
+                hidden underneath the enhanced copy.
+              </p>
+              <label>Resolution</label>
+              <select
+                value={factor}
+                onChange={(e) => setFactor(+e.target.value)}
+              >
+                {[1, 1.5, 2, 3, 4].map((f) => (
+                  <option key={f} value={f}>
+                    {f}× · {Math.round(W * f)} × {Math.round(H * f)} px
+                  </option>
+                ))}
+              </select>
+              <Slider
+                name="Sharpness"
+                value={amount}
+                min={0}
+                onChange={setAmount}
+              />
+              {!valid(Math.round(W * factor), Math.round(H * factor)) ? (
+                <p>
+                  Choose a smaller scale. Maximum 32 megapixels and 10,000 px
+                  per side.
+                </p>
+              ) : (
+                <button
+                  className="wide solid"
+                  onClick={() =>
+                    run(async () => {
+                      const w = Math.round(W * factor),
+                        h = Math.round(H * factor);
+                      await new Promise((resolve) => setTimeout(resolve, 50));
+                      canvas.discardActiveObject();
+                      const photo = await picture(
+                        enhance(canvas.toCanvasElement(), w, h, amount),
+                      );
+                      resize(w, h, "Fill", 50, 50);
+                      for (const layer of objects()) layer.visible = false;
+                      loading = false;
+                      add(photo, "Enhanced " + factor + "×");
+                      panel("Layers");
+                    })
+                  }
+                >
+                  Enhance resolution
+                </button>
+              )}
+            </>
+          )}
+          {tool === "Select" &&
+            (img ? (
+              <>
+                <p>
+                  Draw around a person or object on the active photo. Copy the
+                  area as drawn, or isolate the main subject inside it.
+                </p>
+                <div className="row">
+                  {["Lasso", "Rectangle"].map((k) => (
+                    <button
+                      key={k}
+                      className={selection === k ? "active" : "outline"}
+                      onClick={() => {
+                        setSelection(k);
+                        setPoints([]);
+                      }}
+                    >
+                      {k}
+                    </button>
+                  ))}
+                </div>
+                {[true, false].map((auto) => (
+                  <button
+                    key={String(auto)}
+                    className={auto ? "solid wide" : "outline wide"}
+                    disabled={points.length < 3}
+                    onClick={() =>
+                      run(async () => {
+                        const { x, y, url } = await extract(img, points, auto),
+                          pic = await picture(url);
+                        pic.set({
+                          left: x + pic.width / 2,
+                          top: y + pic.height / 2,
+                        });
+                        pic.label = auto ? "Subject" : "Selection";
+                        canvas.add(pic);
+                        canvas.setActiveObject(pic);
+                        img.visible = false;
+                        loading = false;
+                        commit();
+                        panel("Layers");
+                      })
+                    }
+                  >
+                    {auto ? "Isolate subject" : "Copy selection"}
+                  </button>
+                ))}
+                <button onClick={() => setPoints([])}>Clear selection</button>
+                <p>
+                  The original photo will be hidden. Use the eye in Layers to
+                  show it again.
+                </p>
+              </>
+            ) : (
+              unavailable
+            ))}
           {tool === "Layers" && (
             <>
               <button className="outline wide" onClick={() => pick(true)}>
@@ -1244,7 +1468,7 @@ function App() {
                 </button>
                 <button onClick={project}>
                   <Save />
-                  Save project (.forma)
+                  Save project (.mikasa)
                 </button>
                 <button onClick={() => D("Export")}>
                   <FileImage />
@@ -1299,15 +1523,23 @@ function App() {
                 </button>
               </>
             )}
+            {dialog === "Shortcuts" &&
+              Object.entries(shortcuts).map(([k, v]) => (
+                <div className="row" key={k}>
+                  {k}
+                  <kbd>{v}</kbd>
+                </div>
+              ))}
             {dialog === "Remove background" && img && (
               <>
                 <p>
-                  For people, use the on-device portrait model. For flat
-                  backgrounds, match the top-left pixel.
+                  Use Auto for products, animals and other subjects. Portrait is
+                  tuned for people. Color matching removes pixels similar to the
+                  top-left corner.
                 </p>
-                {[0, tol].map((n, j) => (
+                {[-1, 0, tol].map((n, j) => (
                   <React.Fragment key={j}>
-                    {j === 1 && (
+                    {j === 2 && (
                       <Slider
                         name="Color tolerance"
                         value={tol}
@@ -1331,9 +1563,11 @@ function App() {
                         });
                       }}
                     >
-                      {j
-                        ? "Remove matching color"
-                        : "Remove portrait background"}
+                      {j === 0
+                        ? "Auto · Objects & animals"
+                        : j === 2
+                          ? "Remove matching color"
+                          : "Remove portrait background"}
                     </button>
                   </React.Fragment>
                 ))}
