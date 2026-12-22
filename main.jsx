@@ -1,5 +1,6 @@
 import { keys, shortcuts, paths, Outline, extract, enhance } from "./extras";
 import Refine from "./Refine";
+import PrintSheet from "./PrintSheet";
 import Background from "./Background";
 import { Lasso, ScanSearch, Keyboard } from "lucide-react";
 import React, { useState, useEffect } from "react";
@@ -21,6 +22,7 @@ import {
   Redo2,
   Pencil,
   Palette,
+  Printer,
   Download,
   Save,
   SlidersHorizontal,
@@ -657,6 +659,7 @@ function App() {
                 : notify("Select a photo layer first"),
             M: () => D("Theme"),
             X: () => D("Export"),
+            P: () => D("Print sheet"),
             0: fit,
             1: () => Z(1),
             "?": () => D("Shortcuts"),
@@ -882,6 +885,12 @@ function App() {
           onClick={() => D("Shortcuts")}
         />
         <Icon icon={Palette} label="Theme" onClick={() => D("Theme")} />
+        <Icon
+          icon={Printer}
+          label="Print sheet"
+          className="printer"
+          onClick={() => D("Print sheet")}
+        />
         <i />
         <button
           className="outline"
@@ -1487,7 +1496,15 @@ function App() {
               D("");
           }}
         >
-          <article className={dialog === "Refine edges" ? "refine" : ""}>
+          <article
+            className={
+              dialog === "Print sheet"
+                ? "sheetDialog"
+                : dialog === "Refine edges"
+                  ? "refine"
+                  : ""
+            }
+          >
             <div className="row">
               <h2>{dialog}</h2>
               <Icon icon={X} label="Close" onClick={() => D("")} />
@@ -1503,6 +1520,9 @@ function App() {
                   replaceCutout(url ? () => url : null, false, choice)
                 }
               />
+            )}
+            {dialog === "Print sheet" && (
+              <PrintSheet canvas={canvas} title={title} />
             )}
             {dialog === "File" && (
               <>
@@ -1525,6 +1545,10 @@ function App() {
                 <button onClick={() => D("Export")}>
                   <FileImage />
                   Export image
+                </button>
+                <button onClick={() => D("Print sheet")}>
+                  <Printer />
+                  Print sheet
                 </button>
               </>
             )}
@@ -1572,6 +1596,10 @@ function App() {
                 <button className="solid" onClick={output}>
                   <Download />
                   Download {format}
+                </button>
+                <button className="outline" onClick={() => D("Print sheet")}>
+                  <Printer />
+                  Print sheet
                 </button>
               </>
             )}

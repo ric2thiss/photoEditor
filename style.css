@@ -788,3 +788,133 @@ article.refine {
     height: clamp(180px, calc(88dvh - 240px), 70dvh);
   }
 }
+
+article.sheetDialog {
+  width: min(850px, 96vw);
+  padding: 18px;
+}
+.sheetLayout {
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) 1.35fr;
+  gap: 18px;
+}
+.sheetOptions label {
+  gap: 8px;
+  margin: 8px 0;
+}
+.sheetOptions input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--text);
+}
+.sheetOptions select {
+  margin: 0;
+}
+.sheetOptions p {
+  font-size: 12px;
+  margin: 10px 0;
+}
+.sheetOptions details {
+  padding: 8px 0;
+}
+.sheetOptions summary {
+  margin: 0;
+}
+.sheetOptions input[type="range"] {
+  --zero: 0%;
+  --pos: 0%;
+}
+.quantity,
+.paperPreview > div,
+.sheetActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.quantity span,
+.quantity strong {
+  flex: 1;
+}
+.quantity button {
+  padding: 6px;
+}
+.quantity button:last-child {
+  background: var(--active);
+}
+.quantity input[type="number"] {
+  appearance: textfield;
+  text-align: center;
+  width: 38px;
+  padding: 6px 0;
+  margin: 3px 0;
+}
+.quantity input::-webkit-inner-spin-button,
+.quantity input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.sheetActions {
+  gap: 10px;
+}
+.sheetActions .solid {
+  flex: 1;
+}
+.paperPreview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 16px 12px 6px;
+  gap: 8px;
+}
+.paperPreview > svg {
+  height: clamp(320px, 55vh, 510px);
+  max-width: 100%;
+  width: auto;
+  filter: drop-shadow(0 3px 5px #0003);
+}
+.printOnly {
+  display: none;
+}
+@media (max-width: 740px) {
+  header .printer {
+    display: none;
+  }
+  .sheetLayout {
+    display: flex;
+    flex-direction: column;
+  }
+  .sheetDialog .sheetOptions {
+    min-width: 0;
+  }
+  .quantity span {
+    font-size: 11px;
+  }
+  .paperPreview > svg {
+    height: 300px;
+  }
+}
+@media print {
+  body:has(.printOnly) {
+    background: white !important;
+    overflow: visible;
+    height: auto;
+  }
+  body:has(.printOnly) > :not(.printOnly) {
+    display: none !important;
+  }
+  .printOnly,
+  .printOnly svg {
+    display: block;
+  }
+  .printOnly > div {
+    break-after: page;
+    line-height: 0;
+  }
+  .printOnly > div:last-child {
+    break-after: auto;
+  }
+}

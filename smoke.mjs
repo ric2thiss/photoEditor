@@ -1,6 +1,8 @@
 import { chromium } from "playwright";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
+import { PDFDocument } from "pdf-lib";
+import { inflateSync } from "node:zlib";
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   const p = await browser.newPage();
@@ -74,13 +76,11 @@ try {
     ctx.fillRect(0, 0, c.width, c.height);
     return c.toDataURL().split(",")[1];
   });
-  await p
-    .locator("aside input[type=file]")
-    .setInputFiles({
-      name: "green.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(sample, "base64"),
-    });
+  await p.locator("aside input[type=file]").setInputFiles({
+    name: "green.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(sample, "base64"),
+  });
   await p.getByText("Photo background", { exact: true }).waitFor();
   assert.deepEqual(await exportedCenter(), [18, 153, 68, 255]);
   const cutout = await download("Save project");
@@ -208,6 +208,36 @@ try {
     JSON.parse(await download("Save project")).layers.at(-1).props.label,
     "Star",
   );
+  await p.keyboard.press("p");
+  await click("Clear all");
+  await p.getByLabel("Borderless").check();
+  await p.getByTitle("Fill one sheet with 2 × 2 in only").click();
+  const pdf = async () => PDFDocument.load(await download("Download PDF"));
+  const content = (doc) =>
+    inflateSync(doc.getPage(0).node.Contents().lookup(0).contents).toString();
+  const sheet = await pdf();
+  assert.equal(sheet.getPageCount(), 1);
+  assert.equal(sheet.getPage(0).getWidth(), 288);
+  assert.equal(Math.round(sheet.getPage(0).getHeight()), 432);
+  assert.equal(content(sheet).match(/144 0 0 144 0 0 cm/g).length, 6);
+  assert.equal(content(sheet).match(/\] 0 d/g).length, 6);
+  await p.getByLabel("Cutting guides").uncheck();
+  await click("More 2 × 2 in");
+  const multi = await pdf();
+  assert.equal(multi.getPageCount(), 2);
+  assert.ok(!content(multi).includes("] 0 d"));
+  assert.equal(
+    (
+      await PDFDocument.load(await p.pdf({ preferCSSPageSize: true }))
+    ).getPageCount(),
+    2,
+  );
+  await p.locator("article select").selectOption("A4");
+  await click("More Passport · 35 × 45 mm");
+  const mixed = await pdf();
+  assert.equal(mixed.getPageCount(), 1);
+  assert.equal(content(mixed).match(/ Do/g).length, 8);
+  assert.ok(Math.abs((mixed.getPage(0).getHeight() * 25.4) / 72 - 297) < 0.001);
   assert.deepEqual(errors, []);
   console.log(
     "Passed mask erase and restore across project reload, scrollbar checks, local inference, undo, filter, layers, resize, paste and pixel-identical project round trip.",

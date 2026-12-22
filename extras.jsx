@@ -20,6 +20,7 @@ export const shortcuts = {
   "Remove background": "G",
   Theme: "M",
   Export: "X",
+  "Print sheet": "P",
   "Fit to screen": "0",
   "Actual pixels": "1",
   Zoom: "Ctrl + wheel or + / −",

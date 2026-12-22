@@ -15,6 +15,12 @@ Use Node 22.16 or newer. Run `npm ci` and `npm run dev`, then open the localhost
 - Export creates a flattened PNG, JPEG or WebP. Transparent areas turn white in JPEG.
 - Photos and project contents stay in the browser session unless downloaded. Closing or refreshing discards unsaved edits. Only the selected theme is stored in localStorage.
 
+## Print ID sheets
+
+Press P or choose File → Print sheet. The current visible design is repeated on 4R (4 × 6 inches) or A4. Choose copy counts for several sizes or use Fill to replace the counts with one full sheet of that size. The preview shows the centered crop. Adjust photo framing moves the crop for all sizes. Copies that do not fit flow onto additional sheets.
+
+Download PDF for precise physical dimensions and optional dashed vector cutting guides. Images are rendered at 300 pixels per inch from the current design, so use a high-resolution source. For direct printing, choose the matching paper at 100% / Actual size, turn off headers and footers and disable fit-to-page. Standard spacing uses 3 mm outer margins and 2 mm gaps. Borderless mode requires edge-to-edge printing with expansion disabled. Check a test print with a ruler and confirm the issuing authority’s photo requirements.
+
 ## Photo backgrounds
 
 After Remove BG, choose White, Blue, Red, a custom color, Transparent or Upload background in Refine edges. Select Apply changes. You can also switch backgrounds directly in Layers. Image backgrounds are centered and scaled to cover the canvas. Edges may be cropped. The uploaded image stays in a separate layer in the local project. Changing the background replaces that layer. Check the destination’s ID photo requirements before submitting an edited photo.
@@ -32,6 +38,7 @@ After Remove BG, choose White, Blue, Red, a custom color, Transparent or Upload 
 
 - [Sample landscape from Unsplash](https://images.unsplash.com/photo-1470770841072-f978cf4d019e) under the [Unsplash License](https://unsplash.com/license).
 - [MODNet](https://github.com/ZHKKKe/MODNet) by Zhang et al., [quantized ONNX weights from Xenova](https://huggingface.co/Xenova/modnet), Apache 2.0. See MODNet-LICENSE.txt. The model and runtime are served locally.
+
 
 
 
