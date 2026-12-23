@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { readFile } from "node:fs/promises";
-const browser = await chromium.launch({ channel: "chrome" });
+const browser = await chromium.launch({ channel: "chrome", args: ["--disable-gpu"] });
 try {
   const p = await browser.newPage({ viewport: { width: 1360, height: 880 } });
   const errors = [];
@@ -50,6 +50,17 @@ try {
   await click("Attire");
   await p.getByLabel("ID photo size").selectOption({ label: "2 × 2 in" });
   await click("Navy suit");
+  if (process.argv[3]) {
+    await p.getByText("Fitted to face and shoulders").waitFor();
+    await click("Remove ID background");
+    await p.getByText("ID background changed to white").waitFor();
+    await click("Black tuxedo");
+    await capture("Tux");
+    await click("Ivory blazer");
+    await click("Auto-fit outfit");
+    await capture("Ivory");
+    await click("Navy suit");
+  }
   await capture("Suit");
   const Navy = await png();
   assert.equal(Navy.readUInt32BE(16), 600);
@@ -75,21 +86,24 @@ try {
   assert.ok(doc.layers.every((l) => l.props.visible));
   assert.equal(doc.layers[0].grade.sharpness, 40);
   assert.equal(doc.layers[1].props.attire, "Charcoal blazer");
+  if (process.argv[3]) {
+    assert.equal(doc.background, "#ffffff");
+    assert.ok(doc.layers[0].original);
+    assert.notEqual(doc.layers[0].src, doc.layers[0].original);
+  }
   await click("Home");
   await p.getByRole("button", { name: /Square post/ }).click();
   await click("Text");
   await click("Add text");
   await p.keyboard.type("Ricreates");
   await p.keyboard.press("Escape");
-  await p
-    .getByLabel("Upload font")
-    .setInputFiles({
-      name: "Studio Serif.woff2",
-      mimeType: "font/woff2",
-      buffer: await readFile(
-        "node_modules/@fontsource/lora/files/lora-latin-700-normal.woff2",
-      ),
-    });
+  await p.getByLabel("Upload font").setInputFiles({
+    name: "Studio Serif.woff2",
+    mimeType: "font/woff2",
+    buffer: await readFile(
+      "node_modules/@fontsource/lora/files/lora-latin-700-normal.woff2",
+    ),
+  });
   await p.getByText("Studio Serif", { exact: true }).waitFor();
   const plain = await png();
   await click("Shadow");

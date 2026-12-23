@@ -1,3 +1,4 @@
+import { autoFit } from "./pose";
 import { Attire, fitAttire, collar } from "./Attire";
 import { Shirt } from "lucide-react";
 import { StudioText, registerFont, uploadFont } from "./lettering";
@@ -496,7 +497,15 @@ function grade(o, g) {
   if (!o?.base) return;
   o.grade = g;
   const { width, height } = o;
-  o.setElement(Object.keys(g).length ? paint(o.base, g) : o.base);
+  let element = o.base;
+  if (Object.keys(g).length) element = paint(o.base, g);
+  else if (o.original) {
+    // Render transparent cutouts from the same full-resolution surface on restore.
+    const ctx = surface(o.base.width, o.base.height);
+    ctx.drawImage(o.base, 0, 0);
+    element = ctx.canvas;
+  }
+  o.setElement(element);
   o.set({ width, height });
   o.setCoords();
   canvas.requestRenderAll();
@@ -806,7 +815,7 @@ function App() {
     );
   }
   const photoTarget =
-    img && !img.attire
+    img && !img.attire && !img.backdrop
       ? img
       : objects().findLast(
           (l) => l.base && l.visible && !l.attire && !l.backdrop,
@@ -824,6 +833,37 @@ function App() {
       notify("Photo enhanced · " + W + " × " + H + " px");
     });
   }
+
+  async function fitPortrait(item) {
+    if (photoTarget) {
+      try {
+        if (await autoFit(photoTarget, item, collar(item))) {
+          notify("Fitted to face and shoulders");
+          return;
+        }
+      } catch (error) {
+        console.warn(error);
+      }
+      notify(
+        "Could not locate face and shoulders. Adjust the outfit manually.",
+      );
+    }
+    fitAttire(item, W, H);
+  }
+  function removeIDBackground() {
+    run(async () => {
+      const target = photoTarget;
+      const pic = await picture(await cut(target.base, 0));
+      target.original ??= { srcData: target.srcData, base: target.base };
+      target.base = pic.base;
+      target.srcData = pic.srcData;
+      grade(target, target.grade);
+      setBackdrop("#ffffff");
+      loading = false;
+      commit();
+      notify("ID background changed to white");
+    });
+  }
   function applyAttire({ label, url }) {
     run(async () => {
       const response = await fetch(url);
@@ -831,14 +871,20 @@ function App() {
       const item = await picture(await read(await response.blob()));
       item.attire = label;
       item.label = label;
-      fitAttire(item, W, H);
+      if (!o?.attire) await fitPortrait(item);
       if (o?.attire) {
         const index = objects().indexOf(o);
+        const scaleX = (o.scaleX * o.width) / item.width,
+          scaleY = (o.scaleY * o.width) / item.width;
+        const shift =
+          (0.5 - collar(item)) * item.height * scaleY -
+          (0.5 - collar(o)) * o.height * o.scaleY;
+        const radians = (o.angle * Math.PI) / 180;
         item.set({
-          left: o.left,
-          top: o.top + (collar(o) - collar(item)) * o.height * o.scaleY,
-          scaleX: o.scaleX,
-          scaleY: o.scaleY,
+          left: o.left - Math.sin(radians) * shift,
+          top: o.top + Math.cos(radians) * shift,
+          scaleX,
+          scaleY,
           angle: o.angle,
         });
         canvas.remove(o);
@@ -2002,6 +2048,7 @@ function App() {
             <Attire
               selected={o}
               choose={applyAttire}
+              removeBackground={photoTarget ? removeIDBackground : undefined}
               upload={() => {
                 const file = document.createElement("input");
                 file.type = "file";
@@ -2015,10 +2062,13 @@ function App() {
               resize={(w, h) => resize(w, h, "Fill", 50, 50)}
               sizes={sizes}
               print={() => D("Print sheet")}
-              fit={() => {
-                fitAttire(o, W, H);
-                commit();
-              }}
+              fit={() =>
+                run(async () => {
+                  await fitPortrait(o);
+                  loading = false;
+                  commit();
+                })
+              }
               adjust={(p) => {
                 o.set(p);
                 o.setCoords();

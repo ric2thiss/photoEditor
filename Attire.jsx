@@ -1,6 +1,8 @@
 import React from "react";
 import { ImagePlus, Printer } from "lucide-react";
 const outfits = [
+  { label: "Black tuxedo", url: "/tuxedo.png", collar: 0.04 },
+  { label: "Ivory blazer", url: "/ivory.png", collar: 0.1 },
   { label: "Navy suit", url: "/navy-suit.png", collar: 0.21 },
   { label: "Charcoal blazer", url: "/charcoal-blazer.png", collar: 0.31 },
 ];
@@ -23,6 +25,7 @@ export function fitAttire(item, w, h) {
 }
 export function Attire({
   selected,
+  removeBackground,
   choose,
   upload,
   resize,
@@ -42,8 +45,8 @@ export function Attire({
         Open portrait
       </button>
       <p>
-        Start with a front-facing portrait. Choose the output size first, then
-        position the collar below the chin.
+        Choose a size and outfit. Auto-fit uses your face and shoulders on this
+        device. Use a front-facing photo.
       </p>
       <label>ID photo size</label>
       <select
@@ -62,6 +65,14 @@ export function Attire({
             </option>
           ))}
       </select>
+      <button
+        className="wide outline"
+        disabled={!removeBackground}
+        onClick={removeBackground}
+        title="Automatically isolate the portrait on a white background"
+      >
+        Remove ID background
+      </button>
       <div className="outfits">
         {outfits.map((option) => (
           <button
@@ -100,7 +111,7 @@ export function Attire({
             onEnd={commit}
           />
           <button className="outline wide" onClick={fit}>
-            Reset fit
+            Auto-fit outfit
           </button>
         </>
       )}
