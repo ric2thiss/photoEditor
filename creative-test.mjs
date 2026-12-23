@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { readFile } from "node:fs/promises";
-const browser = await chromium.launch({ channel: "chrome", args: ["--disable-gpu"] });
+const browser = await chromium.launch({ channel: "chrome" });
 try {
   const p = await browser.newPage({ viewport: { width: 1360, height: 880 } });
   const errors = [];
@@ -123,12 +123,18 @@ try {
   assert.ok(!(await png()).equals(arch));
   await click("Undo");
   assert.ok((await png()).equals(arch));
+  await p.locator("button.name").click();
+  await p.locator("input[name=doc]").fill("Neon typography");
+  await click("Rename");
   const saved = await save();
   const parsed = JSON.parse(saved);
   assert.equal(parsed.fonts.length, 1);
   assert.equal(parsed.layers[0].props.bend, 60);
   await p.reload();
-  await p.locator(".recents img").first().click();
+  const recent = p.locator(".recents span").first();
+  await recent.waitFor();
+  assert.equal(await recent.textContent(), "Neon typography");
+  await recent.click();
   await idle();
   assert.ok((await png()).equals(arch), "Local reopen differs");
   await p.reload();

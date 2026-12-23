@@ -369,13 +369,13 @@ function documentData() {
     ),
   };
 }
-function persist() {
+function persist(snapshotDoc) {
   clearTimeout(timer);
   if (!id) return;
   const row = {
     id,
     time: Date.now(),
-    doc: documentData(),
+    doc: snapshotDoc ?? documentData(),
     preview: canvas.toDataURL({
       format: "png",
       multiplier: Math.min(1, 320 / Math.max(W, H)),
@@ -1236,12 +1236,18 @@ function App() {
     });
   }
   function downloadProject() {
-    const link = URL.createObjectURL(
-      new Blob([JSON.stringify(documentData())], { type: "application/json" }),
-    );
-    save(link, title + ".ricreates");
-    setTimeout(() => URL.revokeObjectURL(link), 10000);
-    D("");
+    run(async () => {
+      // Flush the pending autosave before a download can be followed by a reload.
+      // A failed local write still leaves the portable backup available.
+      const doc = documentData();
+      await persist(doc);
+      const link = URL.createObjectURL(
+        new Blob([JSON.stringify(doc)], { type: "application/json" }),
+      );
+      save(link, title + ".ricreates");
+      setTimeout(() => URL.revokeObjectURL(link), 10000);
+      D("");
+    });
   }
   function output(indices) {
     run(async () => {
