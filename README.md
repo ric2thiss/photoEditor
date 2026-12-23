@@ -8,6 +8,8 @@ Use Node 22.16 or newer. Run `npm ci` and `npm run dev`, then open the localhost
 
 ## Editing
 
+- Toggle pixel rulers with Shift+R. Drag from the top ruler for a horizontal guide or the left ruler for a vertical one. Drag an unlocked guide back off the page to remove it. Use Guides in the toolbar to enter precise positions, lock, hide or remove guides. Ctrl+semicolon toggles visibility. Visible guides snap to moving edges and centers, including when locked. Alt bypasses snapping. Guides are saved per page and excluded from exports.
+
 - Align a single layer or group to the canvas with the six alignment buttons. While dragging, pink labels show edge gaps in canvas pixels to neighbors in the same row or column. Blue labels mark equal spacing between neighbors or at the end of a row or column.
 - In Adjust, open Levels & Curves for black point, gamma and white point controls. Adjust a five-point curve for RGB or an individual color channel. The graph shows a sampled source histogram. These settings remain editable in saved projects.
 - Select two or more layers to align their edges or centers in the side panel. With three or more, use Horizontal or Vertical to equalize gaps. Drag near the page center, page edges, or another object’s edges or center to snap. Hold Alt while dragging for free placement.

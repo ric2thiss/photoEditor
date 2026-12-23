@@ -1,3 +1,5 @@
+import { GuideOverlay, GuidePanel, readGuides } from "./Guides";
+import { Ruler, Grid2X2 } from "lucide-react";
 import { Tones } from "./Tones.jsx";
 import { Arrange, arrange, installSnapping } from "./Arrange";
 import { packHistory, unpackHistory } from "./history";
@@ -190,6 +192,11 @@ function save(url, name) {
 }
 const layerProps =
   "left top width height scaleX scaleY angle flipX flipY opacity visible fill stroke strokeWidth fontFamily fontSize fontWeight textAlign text rx ry label cropX cropY globalCompositeOperation skewX skewY";
+let guides = [];
+function changeGuides(next) {
+  guides = next;
+  commit();
+}
 function snapshot() {
   return {
     ricreates: 1,
@@ -197,6 +204,7 @@ function snapshot() {
     W,
     H,
     background: canvas.backgroundColor,
+    guides,
 
     selection:
       selected() instanceof ActiveSelection
@@ -544,6 +552,7 @@ async function loadLayers(doc) {
 async function restore(doc) {
   const layers = await loadLayers(doc);
   canvas.clear();
+  guides = readGuides(doc);
   title = doc.title;
   canvas.backgroundColor =
     typeof doc.background === "string" ? doc.background : "";
@@ -611,6 +620,7 @@ async function openFile(file, layer = false) {
           throw Error("Maximum 32 megapixels and 10,000 px per side");
         if (id) persist();
         canvas.clear();
+        guides = [];
         title = name;
         dimensions(o.width, o.height);
         o.label = "Background";
@@ -647,6 +657,15 @@ function resize(w, h, mode, x, y) {
     });
     o.setCoords();
   }
+  guides = guides
+    .map((g) => ({
+      ...g,
+      at: Math.round(
+        g.at * scale +
+          (g.axis === "x" ? (w - W * scale) * x : (h - H * scale) * y) / 100,
+      ),
+    }))
+    .filter((g) => g.at >= 0 && g.at <= (g.axis === "x" ? w : h));
   dimensions(w, h);
   commit();
 }
@@ -697,6 +716,11 @@ function Slider({
   );
 }
 function App() {
+  const [rulers, setRulers] = useState(() => localStorage.rulers === "true");
+  function toggleRulers() {
+    localStorage.rulers = String(!rulers);
+    setRulers(!rulers);
+  }
   const [, draw] = useState(0),
     [tool, T] = useState("Adjust"),
     [dialog, D] = useState(""),
@@ -817,6 +841,7 @@ function App() {
   function start(w, h) {
     if (id) persist();
     canvas.clear();
+    guides = [];
     title = "Untitled";
     canvas.backgroundColor = fill;
     dimensions(w, h);
@@ -852,6 +877,7 @@ function App() {
       canvas,
       document.querySelector(".snapGuides"),
       () => zoomLevel,
+      () => guides,
     );
     canvas.on("object:modified", commit);
     canvas.on("path:created", (e) => {
@@ -973,6 +999,7 @@ function App() {
         return;
       const key = e.key.toUpperCase();
       if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (key === "R") return toggleRulers();
         if (key === "N") return switchPage(pages.length, "add");
         if (key === "D") return switchPage(active + 1, "copy");
       }
@@ -982,6 +1009,14 @@ function App() {
         return;
       }
       if (e.ctrlKey || e.metaKey) {
+        if (e.code === "Semicolon") {
+          e.preventDefault();
+          if (guides.length) {
+            const hidden = !guides.every((g) => g.hidden);
+            changeGuides(guides.map((g) => ({ ...g, hidden })));
+          }
+          return;
+        }
         if (key === "G") {
           e.preventDefault();
           if (e.shiftKey) ungroupItems();
@@ -1332,7 +1367,12 @@ function App() {
       <section
         inert={home}
         onPointerDownCapture={(e) => {
-          if (e.target.closest(".board,button,input,select,label") || hand)
+          if (
+            e.target.closest(
+              ".board,.guideOverlay,button,input,select,label",
+            ) ||
+            hand
+          )
             return;
           canvas.discardActiveObject();
           canvas.requestRenderAll();
@@ -1356,6 +1396,14 @@ function App() {
             onClick={() => P(!hand)}
           />
           <i />
+          <Icon
+            icon={Ruler}
+            label="Rulers"
+            aria-pressed={rulers}
+            className={rulers ? "active" : ""}
+            onClick={toggleRulers}
+          />
+          <Icon icon={Grid2X2} label="Guides" onClick={() => D("Guides")} />
           <button
             aria-label="Canvas background"
             title="Choose a color or transparent background"
@@ -1398,50 +1446,62 @@ function App() {
             />
           )}
         </div>
-        <div
-          className="view"
-          onPointerDown={(e) => {
-            if (hand) {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              e.currentTarget.style.cursor = "grabbing";
-            }
-          }}
-          onPointerMove={(e) => {
-            if (hand && e.buttons) view().scrollBy(-e.movementX, -e.movementY);
-          }}
-          onPointerUp={() => (view().style.cursor = "")}
-          style={{ cursor: hand ? "grab" : "" }}
-        >
+        <div className={"stage" + (rulers ? " ruled" : "")}>
           <div
-            className="board"
-            style={{ pointerEvents: hand ? "none" : "auto" }}
+            className="view"
+            onPointerDown={(e) => {
+              if (hand) {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                e.currentTarget.style.cursor = "grabbing";
+              }
+            }}
+            onPointerMove={(e) => {
+              if (hand && e.buttons)
+                view().scrollBy(-e.movementX, -e.movementY);
+            }}
+            onPointerUp={() => (view().style.cursor = "")}
+            style={{ cursor: hand ? "grab" : "" }}
           >
-            <canvas id="art" />
-            <div className="snapGuides" aria-hidden="true">
-              <span hidden />
-              <span hidden />
+            <div
+              className="board"
+              style={{ pointerEvents: hand ? "none" : "auto" }}
+            >
+              <canvas id="art" />
+              <div className="snapGuides" aria-hidden="true">
+                <span hidden />
+                <span hidden />
+              </div>
+              {tool === "Select" && img && (
+                <Outline
+                  w={W}
+                  h={H}
+                  points={points}
+                  set={setPoints}
+                  mode={selection}
+                />
+              )}
+              {tool === "Crop" && !dialog && valid(w, h) && (
+                <div
+                  className="crop"
+                  style={{
+                    width: (w / cropScale) * zoom,
+                    height: (h / cropScale) * zoom,
+                    left: ((W - w / cropScale) * zoom * x) / 100,
+                    top: ((H - h / cropScale) * zoom * y) / 100,
+                  }}
+                />
+              )}
             </div>
-            {tool === "Select" && img && (
-              <Outline
-                w={W}
-                h={H}
-                points={points}
-                set={setPoints}
-                mode={selection}
-              />
-            )}
-            {tool === "Crop" && !dialog && valid(w, h) && (
-              <div
-                className="crop"
-                style={{
-                  width: (w / cropScale) * zoom,
-                  height: (h / cropScale) * zoom,
-                  left: ((W - w / cropScale) * zoom * x) / 100,
-                  top: ((H - h / cropScale) * zoom * y) / 100,
-                }}
-              />
-            )}
           </div>
+          <GuideOverlay
+            rulers={rulers}
+            guides={guides}
+            change={changeGuides}
+            w={W}
+            h={H}
+            disabled={hand || tool === "Draw" || tool === "Select"}
+            manage={() => D("Guides")}
+          />
         </div>
         <div className="pages">
           {pages.map((_, i) => (
@@ -2114,6 +2174,16 @@ function App() {
               <h2>{dialog}</h2>
               <Icon icon={X} label="Close" onClick={() => D("")} />
             </div>
+            {dialog === "Guides" && (
+              <GuidePanel
+                guides={guides}
+                change={changeGuides}
+                rulers={rulers}
+                toggle={toggleRulers}
+                w={W}
+                h={H}
+              />
+            )}
             {dialog === "Canvas background" && (
               <>
                 <Background

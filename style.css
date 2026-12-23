@@ -1466,3 +1466,160 @@ article .fillChoice strong {
   background: #3446ed;
   color: white;
 }
+.stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  --rule: 0px;
+}
+.stage.ruled {
+  --rule: 24px;
+}
+.stage .view,
+.guideOverlay {
+  position: absolute;
+  inset: var(--rule) 0 0 var(--rule);
+}
+.guideOverlay {
+  pointer-events: none;
+  z-index: 4;
+  touch-action: none;
+}
+.pixelRuler,
+.rulerCorner {
+  position: absolute;
+  background: var(--panel);
+  color: var(--muted);
+  pointer-events: auto;
+  user-select: none;
+  touch-action: none;
+  font:
+    10px "Segoe UI",
+    sans-serif;
+  overflow: hidden;
+}
+.topRule {
+  top: -24px;
+  height: 24px;
+  width: 100%;
+  cursor: row-resize;
+  border-bottom: 1px solid var(--line);
+}
+.leftRule {
+  left: -24px;
+  width: 24px;
+  height: 100%;
+  cursor: col-resize;
+  border-right: 1px solid var(--line);
+}
+.rulerCorner {
+  left: -24px;
+  top: -24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 0;
+  font-weight: 700;
+}
+.guideWindow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pageGuide {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+.pageGuide.x {
+  width: 9px;
+  transform: translateX(-50%);
+  cursor: col-resize;
+}
+.pageGuide.y {
+  height: 9px;
+  transform: translateY(-50%);
+  cursor: row-resize;
+}
+.pageGuide:before {
+  content: "";
+  background: #00cafa;
+  box-shadow: 0 0 0 1px #00477844;
+}
+.pageGuide.x:before {
+  width: 1px;
+  height: 100%;
+}
+.pageGuide.y:before {
+  height: 1px;
+  width: 100%;
+}
+.pageGuide output,
+.offGuide {
+  position: absolute;
+  background: #00445e;
+  color: #fff;
+  font:
+    600 12px "Segoe UI",
+    sans-serif;
+  padding: 4px 8px;
+  border-radius: 5px;
+  white-space: nowrap;
+  pointer-events: none;
+  margin: 0;
+}
+.pageGuide output {
+  display: none;
+}
+.pageGuide.x output {
+  left: 12px;
+}
+.pageGuide.y output {
+  bottom: 12px;
+}
+.pageGuide:hover output,
+.pageGuide.dragging output {
+  display: block;
+}
+.offGuide {
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.guideActions,
+.guideRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0;
+}
+.guideActions button {
+  flex: 1;
+  background: var(--bg);
+}
+.guideRow {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.guideRow label {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+}
+.guideRow input[type="number"] {
+  width: 90px;
+  max-width: 65%;
+  margin: 0;
+}
+.bar {
+  max-width: 100%;
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+@media (max-width: 1080px) {
+  .bar .canvasLabel {
+    display: none;
+  }
+}

@@ -225,7 +225,7 @@ function showGaps(overlay, axis, near, match, zoom) {
 }
 
 // DOM guides stay one screen pixel wide and never enter exports or history.
-export function installSnapping(canvas, overlay, getZoom) {
+export function installSnapping(canvas, overlay, getZoom, getGuides) {
   const clear = () => {
     overlay.querySelectorAll(".gapMeasure").forEach((line) => line.remove());
     for (const line of overlay.children) line.hidden = true;
@@ -252,9 +252,25 @@ export function installSnapping(canvas, overlay, getZoom) {
     for (const [index, axis] of ["x", "y"].entries()) {
       const [pos, size] = axes[axis];
       if (e.altKey) break;
-      const match = nearest(axis, rect, others, canvas[size], radius);
+      let custom;
+      for (const guide of getGuides()) {
+        if (guide.hidden || guide.axis !== axis) continue;
+        for (const fraction of [0, 0.5, 1]) {
+          const delta = guide.at - (rect[pos] + fraction * rect[size]);
+          if (
+            Math.abs(delta) <= radius &&
+            (!custom || Math.abs(delta) < Math.abs(custom.delta))
+          )
+            custom = { delta, at: guide.at };
+        }
+      }
+      const match = custom || nearest(axis, rect, others, canvas[size], radius);
       const gap = matchingGap(neighbors(axis, rect, others), radius);
-      if (gap && (!match || Math.abs(gap.delta) < Math.abs(match.delta))) {
+      if (
+        !custom &&
+        gap &&
+        (!match || Math.abs(gap.delta) < Math.abs(match.delta))
+      ) {
         target.set(pos, target[pos] + gap.delta);
         matches[axis] = gap;
         continue;

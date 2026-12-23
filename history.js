@@ -17,11 +17,12 @@ export function packHistory(stacks, uploads) {
       sources.set(src, uploads.length + assets.push(src) - 1);
     return sources.get(src);
   }
-  function pack({ W, H, background, layers, selection }) {
+  function pack({ W, H, background, layers, selection, guides }) {
     return {
       W,
       H,
       background,
+      guides,
       selection,
       layers: mapImages(layers, ref),
     };
@@ -48,7 +49,7 @@ export function unpackHistory(history, pages, uploads, valid) {
       throw Error("Invalid image reference");
     return sources[index];
   }
-  function unpack({ W, H, background, layers, selection }) {
+  function unpack({ W, H, background, layers, selection, guides }) {
     if (!valid(W, H) || !Array.isArray(layers))
       throw Error("Invalid history state");
     return {
@@ -56,6 +57,7 @@ export function unpackHistory(history, pages, uploads, valid) {
       W,
       H,
       background,
+      guides,
       selection,
       layers: mapImages(layers, read),
     };

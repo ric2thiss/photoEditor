@@ -257,6 +257,8 @@ export function CropPhoto({ img, apply }) {
 }
 import { shortcuts } from "./extras";
 const descriptions = {
+  Rulers: "Toggle pixel rulers. Drag from a ruler to create a guide.",
+  Guides: "Position, lock, hide or remove guides on this page",
   Group: "Move and resize these layers together",
   Ungroup: "Separate the group into editable layers",
   Copy: "Copy the selection across pages",
