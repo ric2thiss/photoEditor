@@ -1,4 +1,4 @@
-# Mikasa Fine Arts Studio
+# Ricreates
 
 A local, browser-based photo editor built with React, Fabric.js and ONNX Runtime Web.
 
@@ -8,12 +8,14 @@ Use Node 22.16 or newer. Run `npm ci` and `npm run dev`, then open the localhost
 
 ## Editing
 
-- Choose File → Open photo or project to replace the sample. Paste a bitmap or use Images to add a layer. Drag layers on the canvas, use handles to transform them, and change stacking order in Layers.
+- In Move mode, drag from empty canvas space or Shift-click objects or layer rows to select several. Ctrl+A selects visible foreground layers. Group with Ctrl+G and ungroup with Ctrl+Shift+G. Copy with Ctrl+C, switch pages and use Ctrl+V. The side panel also has Copy and Paste buttons. Copied layers stay editable within the open project.
+
+- Choose a preset or custom size on Home, open a project, or edit a photo. Paste, drop, or import photos in Uploads. Drag corners to resize, double-click photos to crop, and drag rows in Layers to reorder. Use the page strip to add, copy, switch or delete pages. Choose a color or transparency on Home or via Background in the toolbar. Click blank workspace to deselect. Each page retains up to 40 states including the current one, with undo and redo saved locally and in .ricreates files.
 - Select a photo to adjust color and light or apply a preset. Hold the split-view button to see the ungraded layer. Remove BG offers automatic object and animal segmentation, portrait matting and top-left color matching. Color matching applies throughout the image.
 - Resize includes print dimensions converted to pixels at 300 ppi. Set physical dimensions when printing. Presets do not validate visa rules, framing, or acceptance.
-- Save project downloads a self-contained .mikasa file (older .forma files still open) with layers, embedded images and grading settings. Keep this file private. Undo history is in memory only. New background removals preserve the original photo in the project, including hidden pixels. Export a flattened image to share a cutout without the original.
-- Export creates a flattened PNG, JPEG or WebP. Transparent areas turn white in JPEG.
-- Photos and project contents stay in the browser session unless downloaded. Closing or refreshing discards unsaved edits. Only the selected theme is stored in localStorage.
+- Save project downloads a self-contained .ricreates file (older .mikasa and .forma files still open) with layers, embedded images and grading settings. Keep this file private. History may contain deleted images and text. New background removals preserve the original photo in the project, including hidden pixels. Export a flattened image to share a cutout without the original.
+- Export the current page, any selection or all pages in project order. Choose PDF for one flattened document at 300 pixels per inch. PNG, JPEG and WebP downloads use a ZIP archive for multiple pages. Transparent areas turn white in JPEG.
+- Projects autosave in IndexedDB on this browser and origin, including removed uploads. Use Home to reopen or delete them. Clearing browser data removes these copies. Download backups for long-term storage.
 
 ## Print ID sheets
 

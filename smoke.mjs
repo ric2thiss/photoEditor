@@ -31,6 +31,10 @@ try {
         getComputedStyle(n).scrollbarWidth,
         getComputedStyle(n).scrollbarColor,
       ]);
+  const photo = p.waitForEvent("filechooser");
+  await click("Edit a photo");
+  await (await photo).setFiles("public/Lakeside.jpg");
+  await p.getByRole("slider", { name: "Brightness" }).waitFor();
   const dark = await bar();
   assert.deepEqual(dark.slice(0, 2), [0, "thin"]);
   await click("Theme");
@@ -87,7 +91,6 @@ try {
   assert.ok(JSON.parse(cutout).layers[1].original);
   assert.ok(JSON.parse(cutout).layers[0].backdrop);
   await p.reload();
-  await p.getByRole("slider", { name: "Brightness" }).waitFor();
   const openMask = p.waitForEvent("filechooser");
   await click("Open photo or project");
   await (
@@ -95,12 +98,15 @@ try {
   ).setFiles({
     name: "cutout.mikasa",
     mimeType: "application/json",
-    buffer: cutout,
+    buffer: Buffer.from(
+      JSON.stringify({
+        ...JSON.parse(cutout),
+        ricreates: undefined,
+        mikasa: 1,
+      }),
+    ),
   });
-  await button("Undo").waitFor();
-  await p.waitForFunction(
-    () => !document.querySelector('[aria-label="Undo"]').disabled,
-  );
+  await p.locator(".home").waitFor({ state: "hidden" });
   assert.deepEqual(await exportedCenter(), [18, 153, 68, 255]);
   await click("Layers");
   await click("White");
@@ -148,13 +154,12 @@ try {
   assert.equal(png.readUInt32BE(16), 413);
   assert.equal(png.readUInt32BE(20), 531);
   await p.reload();
-  await p.getByRole("slider", { name: "Brightness" }).waitFor();
   const q = p.waitForEvent("filechooser");
   await click("Open photo or project");
   await (
     await q
   ).setFiles({
-    name: "test.mikasa",
+    name: "test.ricreates",
     mimeType: "application/json",
     buffer: file,
   });
@@ -163,10 +168,10 @@ try {
   await p.getByText("Circle", { exact: true }).waitFor();
   await click("Export");
   assert.deepEqual((await download("Download PNG")).equals(png), true);
-  assert.equal(doc.mikasa, 1);
+  assert.equal(doc.ricreates, 1);
   const legacy = p.waitForEvent("filechooser");
   await click("Open photo or project");
-  delete doc.mikasa;
+  delete doc.ricreates;
   await (
     await legacy
   ).setFiles({

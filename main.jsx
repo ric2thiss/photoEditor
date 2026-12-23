@@ -1,3 +1,7 @@
+import { packHistory, unpackHistory } from "./history";
+import { CanvasFill } from "./Studio";
+import { PagePicker, exportPages } from "./PageExport";
+import { Home, Hints, CropPhoto, records } from "./Studio";
 import { keys, shortcuts, paths, Outline, extract, enhance } from "./extras";
 import Refine from "./Refine";
 import PrintSheet from "./PrintSheet";
@@ -7,6 +11,10 @@ import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Canvas,
+  StaticCanvas,
+  ActiveSelection,
+  Group,
+  util,
   FabricImage,
   Textbox,
   Rect,
@@ -79,7 +87,7 @@ const tools = {
   Text: Type,
   Shapes,
   Draw: Brush,
-  Images: ImagePlus,
+  Uploads: ImagePlus,
   Layers,
 };
 const groups = {
@@ -118,11 +126,11 @@ const sizes = {
   Story: [1080, 1920],
   Landscape: [1920, 1080],
 };
-const themes = ["Dark", "Light", "Midnight", "Forest", "Plum"];
+const themes = ["Luminous Blue", "Dark", "Light", "Midnight", "Forest", "Plum"];
 let canvas,
   W = 1800,
   H = 1200,
-  title = "Alpine Retreat",
+  title = "Untitled",
   past = [],
   future = [],
   refresh = () => {},
@@ -138,11 +146,7 @@ Object.assign(FabricObject.ownDefaults, {
   cornerStyle: "circle",
 });
 const objects = () => canvas?.getObjects() || [],
-  selected = () => canvas?.getActiveObject(),
-  current = () =>
-    selected() ||
-    objects().find((o) => o.visible && !o.backdrop) ||
-    objects().find((o) => o.visible);
+  selected = () => canvas?.getActiveObject();
 function backgroundValue() {
   return (
     objects().find((o) => o.backdrop && o.visible) ||
@@ -161,6 +165,8 @@ function setBackdrop(choice) {
   if (old) canvas.remove(old);
   canvas.backgroundColor = typeof choice === "string" ? choice : "";
   if (choice?.srcData) {
+    if (!uploads.some((a) => a.src === choice.srcData))
+      uploads.push({ name: choice.label, src: choice.srcData });
     choice.scale(Math.max(W / choice.width, H / choice.height));
     canvas.insertAt(0, choice);
     canvas.centerObject(choice);
@@ -180,34 +186,264 @@ function save(url, name) {
   a.href = url;
   a.click();
 }
+const layerProps =
+  "left top width height scaleX scaleY angle flipX flipY opacity visible fill stroke strokeWidth fontFamily fontSize fontWeight textAlign text rx ry label cropX cropY globalCompositeOperation skewX skewY";
 function snapshot() {
   return {
-    mikasa: 1,
+    ricreates: 1,
     title,
     W,
     H,
     background: canvas.backgroundColor,
-    layers: objects().map((o) => {
-      const props = {};
-      for (const key of "left top width height scaleX scaleY angle flipX flipY opacity visible fill stroke strokeWidth fontFamily fontSize fontWeight textAlign text rx ry label".split(
-        " ",
-      ))
-        if (o[key] != null) props[key] = o[key];
-      return {
-        type: o.type,
-        props,
-        path: o.path,
-        src: o.srcData,
-        backdrop: o.backdrop,
-        original: o.original?.srcData,
-        grade: o.grade,
-      };
+
+    selection:
+      selected() instanceof ActiveSelection
+        ? selectionItems().map((o) => objects().indexOf(o))
+        : objects().indexOf(selected()),
+    layers: objects().map(layerData),
+  };
+}
+function layerData(o) {
+  const props = {};
+  for (const key of layerProps.split(" "))
+    if (o[key] != null) props[key] = o[key];
+  // ActiveSelection uses local coordinates. Store each member in page space.
+  if (o.group instanceof ActiveSelection) {
+    const { translateX, translateY, scaleX, scaleY, angle, skewX, skewY } =
+      util.qrDecompose(o.calcTransformMatrix());
+    Object.assign(props, {
+      left: translateX,
+      top: translateY,
+      scaleX,
+      scaleY: Math.abs(scaleY),
+      flipX: false,
+      flipY: scaleY < 0,
+      angle,
+      skewX,
+      skewY,
+    });
+  }
+  return {
+    type: o.type,
+    props,
+    children: o instanceof Group ? o.getObjects().map(layerData) : undefined,
+    path: o.path,
+    src: o.srcData,
+    backdrop: o.backdrop,
+    original: o.original?.srcData,
+    grade: o.grade,
+  };
+}
+function selectionItems() {
+  const items = new Set(canvas.getActiveObjects());
+  return objects().filter((o) => items.has(o));
+}
+function selectItems(items) {
+  canvas.discardActiveObject();
+  if (items.length)
+    canvas.setActiveObject(
+      items.length === 1 ? items[0] : new ActiveSelection(items, { canvas }),
+    );
+  canvas.requestRenderAll();
+  refresh();
+}
+function groupItems() {
+  const items = selectionItems();
+  if (items.length < 2) return;
+  const index = objects().indexOf(items.at(-1)) - items.length + 1;
+  canvas.discardActiveObject();
+  canvas.remove(...items);
+  const group = new Group(items);
+  group.label = "Group";
+  canvas.insertAt(index, group);
+  selectItems([group]);
+  commit();
+}
+function ungroupItems() {
+  const group = selected();
+  if (!(group instanceof Group) || group instanceof ActiveSelection) return;
+  const index = objects().indexOf(group);
+  canvas.discardActiveObject();
+  canvas.remove(group);
+  const children = group.removeAll();
+  for (const child of children)
+    child.set("opacity", child.opacity * group.opacity);
+  canvas.insertAt(index, ...children);
+  selectItems(children);
+  commit();
+}
+let clipboard;
+function copyItems() {
+  const items = selectionItems();
+  if (!items.length) return;
+  clipboard = { layers: items.map(layerData), source: active };
+  notify(
+    "Copied " + items.length + " " + (items.length === 1 ? "layer" : "layers"),
+  );
+}
+function pasteItems(data = clipboard, offset = false) {
+  if (!data) return;
+  run(async () => {
+    const items = await loadLayers({
+      ricreates: 1,
+      W,
+      H,
+      title,
+      layers: data.layers,
+    });
+    let dx = offset || data.source === active ? 15 : 0,
+      dy = dx;
+    const bounds = items.map((o) => o.getBoundingRect());
+    const left = Math.min(...bounds.map((b) => b.left)),
+      top = Math.min(...bounds.map((b) => b.top));
+    const right = Math.max(...bounds.map((b) => b.left + b.width)),
+      bottom = Math.max(...bounds.map((b) => b.top + b.height));
+    if (right + dx <= 0 || left + dx >= W) dx = (W - left - right) / 2;
+    if (bottom + dy <= 0 || top + dy >= H) dy = (H - top - bottom) / 2;
+    canvas.discardActiveObject();
+    for (const item of items) {
+      delete item.backdrop;
+      item.set({ left: item.left + dx, top: item.top + dy });
+    }
+    canvas.add(...items);
+    selectItems(items);
+    loading = false;
+    commit();
+  });
+}
+let pages = [],
+  histories = [],
+  active = 0,
+  uploads = [],
+  id,
+  saving = Promise.resolve(),
+  timer,
+  showEditor,
+  zoomLevel = 1;
+function controls(o) {
+  o.set({
+    cornerSize: 13 / zoomLevel,
+    touchCornerSize: 22 / zoomLevel,
+    borderScaleFactor: 1.5 / zoomLevel,
+    cornerStrokeColor: "#394cff",
+    borderColor: "#394cff",
+  });
+  o.setCoords();
+}
+function documentData() {
+  pages[active] = snapshot();
+  return {
+    ...(pages.length === 1
+      ? pages[0]
+      : { ricreates: 1, title, pages: [...pages], active }),
+    uploads: [...uploads],
+    history: packHistory(
+      pages.map((_, i) => (i === active ? { past, future } : histories[i])),
+      uploads,
+    ),
+  };
+}
+function persist() {
+  clearTimeout(timer);
+  if (!id) return;
+  const row = {
+    id,
+    time: Date.now(),
+    doc: documentData(),
+    preview: canvas.toDataURL({
+      format: "png",
+      multiplier: Math.min(1, 320 / Math.max(W, H)),
     }),
   };
+  saving = saving
+    .then(() => records("put", row))
+    .catch(() => notify("Local save failed. Download a project copy."));
+}
+function schedule() {
+  clearTimeout(timer);
+  timer = setTimeout(persist, 400);
+}
+function init(doc, key) {
+  clipboard = null;
+  id = key || crypto.randomUUID();
+  const { history, uploads: storedUploads, ...single } = doc;
+  pages = doc.pages || [single];
+  active = doc.active ?? 0;
+  uploads = Array.isArray(storedUploads)
+    ? storedUploads.filter(
+        (a) =>
+          typeof a?.src === "string" &&
+          a.src.startsWith("data:image/") &&
+          typeof a.name === "string",
+      )
+    : [];
+  histories = unpackHistory(history, pages, uploads, valid);
+  for (const page of pages)
+    for (const l of page.layers)
+      if (l.src && !uploads.some((a) => a.src === l.src))
+        uploads.push({ src: l.src, name: l.props.label || "Photo" });
+  ({ past, future } = histories[active] ?? { past: [snapshot()], future: [] });
+  showEditor();
+}
+async function resume(doc, key) {
+  if (id) persist();
+  if (!doc.pages) doc = { ...doc, active: 0 };
+  if (
+    doc.pages &&
+    (!Array.isArray(doc.pages) ||
+      doc.ricreates !== 1 ||
+      !Number.isInteger(doc.active) ||
+      !doc.pages[doc.active] ||
+      doc.pages.some(
+        (p) =>
+          !Array.isArray(p?.layers) ||
+          p.layers.some((l) => !l?.props) ||
+          !valid(p.W, p.H),
+      ))
+  )
+    throw Error("Invalid pages");
+  await restore(
+    doc.pages ? { ...doc.pages[doc.active], title: doc.title } : doc,
+  );
+  init(doc, key);
+  fit();
+}
+function switchPage(index, action) {
+  run(async () => {
+    pages[active] = snapshot();
+    const next = [...pages];
+    if (action === "delete") next.splice(active, 1);
+    if (action === "copy") next.splice(index, 0, pages[active]);
+    if (action === "add")
+      next.push({
+        ricreates: 1,
+        W,
+        H,
+        background: canvas.backgroundColor || "",
+        layers: [],
+      });
+    await restore({ ...next[index], title });
+    if (clipboard && action === "delete") {
+      if (clipboard.source === active) clipboard.source = null;
+      else if (clipboard.source > active) clipboard.source--;
+    }
+    if (clipboard && action === "copy" && clipboard.source >= index)
+      clipboard.source++;
+    histories[active] = { past, future };
+    if (action === "delete") histories.splice(active, 1);
+    if (action === "copy" || action === "add") histories.splice(index, 0, null);
+    pages = next;
+    active = index;
+    ({ past, future } = histories[index] ?? { past: [snapshot()], future: [] });
+    showEditor();
+    fit();
+    schedule();
+  });
 }
 function commit() {
   if (loading) return;
   past.push(snapshot());
+  schedule();
   if (past.length > 40) past.shift();
   future = [];
   canvas.requestRenderAll();
@@ -222,7 +458,9 @@ function dimensions(w, h) {
 function grade(o, g) {
   if (!o?.base) return;
   o.grade = g;
+  const { width, height } = o;
   o.setElement(Object.keys(g).length ? paint(o.base, g) : o.base);
+  o.set({ width, height });
   o.setCoords();
   canvas.requestRenderAll();
   refresh();
@@ -247,26 +485,30 @@ function valid(w, h) {
     w * h <= 32000000
   );
 }
-async function restore(doc) {
+async function loadLayers(doc) {
   if (
-    (doc.mikasa ?? doc.forma) !== 1 ||
+    (doc.ricreates ?? doc.mikasa ?? doc.forma) !== 1 ||
     !valid(doc.W, doc.H) ||
     typeof doc.title !== "string"
   )
-    throw Error("Invalid Mikasa project");
+    throw Error("Invalid Ricreates project");
   const layers = await Promise.all(
-    doc.layers.map(async (l) => {
+    doc.layers.map(async function hydrate(l) {
       const p = l.props;
       if (
         Object.entries(p).some(
           ([k, v]) =>
-            !"left top width height scaleX scaleY angle flipX flipY opacity visible fill stroke strokeWidth fontFamily fontSize fontWeight textAlign text rx ry label"
-              .split(" ")
-              .includes(k) ||
+            !layerProps.split(" ").includes(k) ||
             !["number", "boolean", "string"].includes(typeof v),
         )
       )
         throw Error("Invalid layer");
+      if (l.type === "group") {
+        if (!Array.isArray(l.children) || !l.children.length)
+          throw Error("Invalid group");
+        const children = await Promise.all(l.children.map(hydrate));
+        return new Group(children).set(p);
+      }
       if (l.type === "image") {
         let o = await picture(l.src);
         if (l.backdrop === true) o.backdrop = true;
@@ -287,12 +529,22 @@ async function restore(doc) {
       return new Shape(p);
     }),
   );
+  return layers;
+}
+async function restore(doc) {
+  const layers = await loadLayers(doc);
   canvas.clear();
   title = doc.title;
   canvas.backgroundColor =
     typeof doc.background === "string" ? doc.background : "";
   canvas.add(...layers);
-  if (W !== doc.W || H !== doc.H) dimensions(doc.W, doc.H);
+  if (Array.isArray(doc.selection))
+    selectItems(
+      layers.filter((l, i) => l.visible && doc.selection.includes(i)),
+    );
+  else if (Number.isInteger(doc.selection) && layers[doc.selection]?.visible)
+    canvas.setActiveObject(layers[doc.selection]);
+  dimensions(doc.W, doc.H);
   canvas.requestRenderAll();
 }
 async function run(fn) {
@@ -314,8 +566,9 @@ function historyMove(back) {
     to = back ? future : past;
   if (from.length <= Number(back)) return;
   run(async () => {
-    await restore(from.at(back ? -2 : -1));
+    await restore({ ...from.at(back ? -2 : -1), title });
     to.push(from.pop());
+    schedule();
   });
 }
 function add(o, label) {
@@ -328,13 +581,16 @@ function add(o, label) {
 async function openFile(file, layer = false) {
   if (!file) return;
   await run(async () => {
-    if (/\.(mikasa|forma|json)$/i.test(file.name)) {
-      await restore(JSON.parse(await file.text()));
-      fit();
+    if (/\.(ricreates|mikasa|forma|json)$/i.test(file.name)) {
+      await resume(JSON.parse(await file.text()));
+      schedule();
+      return;
     } else {
       let o = await picture(await read(file)),
         name = file.name.replace(/\.[^.]+$/, "");
       if (layer) {
+        if (!uploads.some((a) => a.src === o.srcData))
+          uploads.push({ src: o.srcData, name });
         o.scale(Math.min((W * 0.75) / o.width, (H * 0.75) / o.height, 1));
         o.label = name;
         canvas.add(o);
@@ -343,12 +599,17 @@ async function openFile(file, layer = false) {
       } else {
         if (!valid(o.width, o.height))
           throw Error("Maximum 32 megapixels and 10,000 px per side");
+        if (id) persist();
         canvas.clear();
         title = name;
         dimensions(o.width, o.height);
         o.label = "Background";
         canvas.add(o);
         canvas.centerObject(o);
+        canvas.setActiveObject(o);
+        init(snapshot());
+        schedule();
+        return;
       }
     }
     loading = false;
@@ -456,7 +717,7 @@ function App() {
     clearTimeout(window.toast);
     window.toast = setTimeout(() => M(""), 4000);
   };
-  const o = current(),
+  const o = selected(),
     img = o?.base ? o : null,
     view = () => document.querySelector(".view");
   fit = () =>
@@ -528,17 +789,41 @@ function App() {
   }
   function remove() {
     if (o) {
-      canvas.remove(o);
+      const items = selectionItems();
+      canvas.discardActiveObject();
+      canvas.remove(...items);
       commit();
     }
   }
-  function pick(layer) {
+
+  const [home, setHome] = useState(true),
+    [fill, setFill] = useState("#ffffff");
+  showEditor = () => {
+    setHome(false);
+    panel(objects().length ? "Adjust" : "Uploads");
+    C("#202020");
+    D("");
+  };
+  function start(w, h) {
+    if (id) persist();
+    canvas.clear();
+    title = "Untitled";
+    canvas.backgroundColor = fill;
+    dimensions(w, h);
+    init(snapshot());
+    schedule();
+    canvas.requestRenderAll();
+    refresh();
+  }
+  function pick(layer, photo = false) {
     let el = document.createElement("input");
     el.type = "file";
-    el.accept = "image/*" + (layer ? "" : ",.mikasa,.forma,.json");
-    el.onchange = () => {
-      panel(layer ? "Layers" : "Adjust");
-      openFile(el.files[0], layer);
+    el.accept =
+      "image/*" + (layer || photo ? "" : ",.ricreates,.mikasa,.forma,.json");
+    el.multiple = !!layer;
+    el.onchange = async () => {
+      if (layer) panel("Uploads");
+      for (const file of el.files) await openFile(file, layer);
     };
     el.click();
     D("");
@@ -547,7 +832,10 @@ function App() {
     canvas = new Canvas("art", {
       enableRetinaScaling: false,
       preserveObjectStacking: true,
-      selection: false,
+      selection: true,
+      selectionKey: "shiftKey",
+      selectionColor: "rgba(57,76,255,.13)",
+      selectionBorderColor: "#394cff",
     });
     canvas.freeDrawingBrush = new PencilBrush(canvas);
     canvas.on("object:modified", commit);
@@ -560,7 +848,10 @@ function App() {
       "selection:updated",
       "selection:cleared",
     ])
-      canvas.on(e, refresh);
+      canvas.on(e, () => {
+        if (selected() instanceof ActiveSelection) controls(selected());
+        refresh();
+      });
     let lastWidth = 0,
       lastHeight = 0;
     new ResizeObserver(([entry]) => {
@@ -583,18 +874,51 @@ function App() {
       },
       { passive: false },
     );
-    fetch("/Lakeside.jpg")
-      .then((r) => r.blob())
-      .then((b) =>
-        openFile(new File([b], "Alpine Retreat.jpg", { type: "image/jpeg" })),
-      );
+    canvas.on("text:changed", schedule);
+    canvas.on("object:added", ({ target }) => controls(target));
+    canvas.on("mouse:dblclick", ({ target }) => {
+      if (target?.base) {
+        canvas.setActiveObject(target);
+        D("Crop photo");
+      }
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && id) persist();
+    });
+    window.addEventListener("pagehide", () => {
+      if (id) persist();
+    });
+    window.addEventListener("copy", (e) => {
+      if (
+        !id ||
+        loading ||
+        !selected() ||
+        selected().isEditing ||
+        document.querySelector(".shade") ||
+        e.target.matches?.("input,textarea,select") ||
+        window.getSelection()?.toString()
+      )
+        return;
+      e.preventDefault();
+      copyItems();
+      e.clipboardData.setData("text/plain", "Ricreates layers");
+    });
     window.addEventListener("paste", (e) => {
+      if (!id || loading) return;
       if (document.querySelector(".shade")) return;
       if (
         selected()?.isEditing ||
         e.target.matches?.("input:not([type=range]),textarea")
       )
         return;
+      if (
+        clipboard &&
+        e.clipboardData.getData("text/plain") === "Ricreates layers"
+      ) {
+        e.preventDefault();
+        pasteItems();
+        return;
+      }
       let f = e.clipboardData.files[0];
       if (f) {
         e.preventDefault();
@@ -609,15 +933,16 @@ function App() {
       const f = e.dataTransfer.files[0];
       if (f) {
         panel("Adjust");
-        openFile(f);
+        openFile(f, !!id && f.type.startsWith("image/"));
       }
     };
   }, []);
   useEffect(() => {
     canvas.isDrawingMode = tool === "Draw" && !hand;
     Object.assign(canvas.freeDrawingBrush, { width: brush, color });
-    canvas.selectionKey = null;
+
     window.onkeydown = (e) => {
+      if (home && !dialog) return;
       if (e.key === "Escape") {
         setPoints([]);
         D("");
@@ -632,16 +957,32 @@ function App() {
       )
         return;
       const key = e.key.toUpperCase();
+      if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (key === "N") return switchPage(pages.length, "add");
+        if (key === "D") return switchPage(active + 1, "copy");
+      }
       if (["+", "=", "-"].includes(key)) {
         e.preventDefault();
         magnify(key === "-" ? 0.8 : 1.25);
         return;
       }
       if (e.ctrlKey || e.metaKey) {
+        if (key === "G") {
+          e.preventDefault();
+          if (e.shiftKey) ungroupItems();
+          else groupItems();
+          return;
+        }
+        if (key === "A") {
+          e.preventDefault();
+          selectItems(objects().filter((l) => l.visible && !l.backdrop));
+          return;
+        }
+
         if (["z", "y", "s", "o"].includes(e.key.toLowerCase())) {
           e.preventDefault();
-          if (e.key === "s") project();
-          else if (e.key === "o") pick(false);
+          if (key === "S") project();
+          else if (key === "O") pick(false);
           else historyMove(e.key === "z" && !e.shiftKey);
         }
       } else if (e.key === "Delete" && selected()) remove();
@@ -672,29 +1013,50 @@ function App() {
       { width: W * zoom + "px", height: H * zoom + "px" },
       { cssOnly: true },
     );
+    zoomLevel = zoom;
+    objects().forEach(controls);
+    canvas.requestRenderAll();
     canvas.calcOffset();
   }, [zoom, W, H, loading]);
   function project() {
     const link = URL.createObjectURL(
-      new Blob([JSON.stringify(snapshot())], { type: "application/json" }),
+      new Blob([JSON.stringify(documentData())], { type: "application/json" }),
     );
-    save(link, title + ".mikasa");
+    save(link, title + ".ricreates");
     setTimeout(() => URL.revokeObjectURL(link), 10000);
     D("");
   }
-  function output() {
-    canvas.discardActiveObject();
-    const ctx = surface(W, H);
-    if (format === "JPEG") {
-      ctx.fillStyle = "white";
-      ctx.fillRect(0, 0, W, H);
-    }
-    ctx.drawImage(canvas.toCanvasElement(), 0, 0);
-    save(
-      ctx.canvas.toDataURL("image/" + format.toLowerCase(), quality / 100),
-      title + "." + format.toLowerCase(),
-    );
-    D("");
+  function output(indices) {
+    run(async () => {
+      const [blob, ext] = await exportPages(
+        indices,
+        format,
+        quality,
+        async (i) => {
+          if (i === active) return canvas.toCanvasElement();
+          const doc = { ...pages[i], title };
+          const layers = await loadLayers(doc);
+          const offscreen = new StaticCanvas(null, {
+            width: doc.W,
+            height: doc.H,
+            enableRetinaScaling: false,
+            renderOnAddRemove: false,
+            backgroundColor:
+              typeof doc.background === "string" ? doc.background : "",
+          });
+          try {
+            offscreen.add(...layers);
+            return offscreen.toCanvasElement();
+          } finally {
+            await offscreen.dispose();
+          }
+        },
+      );
+      const url = URL.createObjectURL(blob);
+      save(url, title + "." + ext);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      D("");
+    });
   }
   const [w, h] = size,
     [x, y] = pos;
@@ -762,6 +1124,9 @@ function App() {
           </label>
         ))}
       </div>
+      {dialog === "New document" && (
+        <CanvasFill value={fill} onChange={setFill} />
+      )}
       {dialog !== "New document" && (
         <>
           <label>Placement</label>
@@ -797,12 +1162,8 @@ function App() {
               "Invalid size. Maximum 32 MP and 10,000 px per side.",
             );
           if (dialog === "New document") {
-            canvas.clear();
-            title = "Untitled";
-            C("#202020");
-            canvas.backgroundColor = "#ffffff";
-            dimensions(w, h);
-            commit();
+            start(w, h);
+            return;
           } else resize(w, h, mode, x, y);
           D("");
           panel("Adjust");
@@ -821,7 +1182,12 @@ function App() {
         value={color}
         onChange={(e) => {
           C(e.target.value);
-          if (selected() && !img && !["Draw", "Select"].includes(tool))
+          if (
+            selected() &&
+            !(o instanceof Group) &&
+            !img &&
+            !["Draw", "Select"].includes(tool)
+          )
             change(
               o.type === "path" && !o.fill
                 ? { stroke: e.target.value }
@@ -848,15 +1214,37 @@ function App() {
         : Math.max(w / W, h / H);
   return (
     <main data-theme={theme} className={collapsed ? "collapsed" : ""}>
-      <header>
-        <div className="brand">
-          <svg width="30" height="30" viewBox="0 0 30 30" fill="currentColor">
-            <path d="M1 26V4h5l9 12 9-12h5v22h-6V14l-8 11-8-11v12Z" />
-          </svg>
-          <span>
-            Mikasa <small>Fine Arts Studio</small>
-          </span>
-        </div>
+      <Hints />
+      {home && (
+        <Home
+          saving={saving}
+          fill={fill}
+          setFill={setFill}
+          modal={modal}
+          pick={pick}
+          start={start}
+          notify={notify}
+          resume={(doc, key) =>
+            run(async () => {
+              await resume(doc, key);
+            })
+          }
+        />
+      )}
+      <header inert={home}>
+        <button
+          className="brand"
+          aria-label="Home"
+          title="Save locally and return home"
+          onClick={() => {
+            persist();
+            id = null;
+            setHome(true);
+          }}
+        >
+          <img width="30" src="/icon.svg" />
+          <span>Ricreates</span>
+        </button>
         <button onClick={() => D("File")}>
           File
           <ChevronDown />
@@ -905,7 +1293,7 @@ function App() {
           Export
         </button>
       </header>
-      <nav>
+      <nav inert={home}>
         {Object.entries(tools).map(([t, I]) => (
           <React.Fragment key={t}>
             {t === "Text" && <hr />}
@@ -926,7 +1314,16 @@ function App() {
           onClick={() => pick(false)}
         />
       </nav>
-      <section>
+      <section
+        inert={home}
+        onPointerDownCapture={(e) => {
+          if (e.target.closest(".board,button,input,select,label") || hand)
+            return;
+          canvas.discardActiveObject();
+          canvas.requestRenderAll();
+          setPoints([]);
+        }}
+      >
         <div className="bar">
           <Icon
             icon={MousePointer2}
@@ -944,6 +1341,17 @@ function App() {
             onClick={() => P(!hand)}
           />
           <i />
+          <button
+            aria-label="Canvas background"
+            title="Choose a color or transparent background"
+            onClick={() => D("Canvas background")}
+          >
+            <span
+              className="canvasChip"
+              style={{ background: canvas?.backgroundColor || undefined }}
+            />
+            <span className="canvasLabel">Background</span>
+          </button>
           <button onClick={() => modal("Resize")}>
             <Scaling />
             Resize
@@ -960,7 +1368,9 @@ function App() {
             disabled={!img}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
+              const { width, height } = img;
               img.setElement(img.base);
+              img.set({ width, height });
               canvas.requestRenderAll();
             }}
             onLostPointerCapture={() => img && grade(img, img.grade)}
@@ -1014,6 +1424,37 @@ function App() {
             )}
           </div>
         </div>
+        <div className="pages">
+          {pages.map((_, i) => (
+            <button
+              key={i}
+              className={i === active ? "active" : ""}
+              onClick={() => {
+                if (i !== active) switchPage(i);
+              }}
+            >
+              Page {i + 1}
+            </button>
+          ))}
+          <button onClick={() => switchPage(pages.length, "add")}>
+            <Plus />
+            Add page
+          </button>
+          <Icon
+            label="Duplicate page"
+            icon={Copy}
+            onClick={() => switchPage(active + 1, "copy")}
+          />
+          <Icon
+            label="Delete page"
+            disabled={pages.length < 2}
+            icon={Trash2}
+            onClick={() => {
+              if (confirm("Delete this page?"))
+                switchPage(Math.min(active, pages.length - 2), "delete");
+            }}
+          />
+        </div>
         <footer>
           <span>
             {W} × {H} px
@@ -1031,7 +1472,7 @@ function App() {
           </span>
         </footer>
       </section>
-      <aside>
+      <aside inert={home}>
         <div className="heading">
           <h2>{tool}</h2>
           <div className="push" />
@@ -1051,6 +1492,47 @@ function App() {
           <Icon label="Hide panel" icon={PanelRight} onClick={() => K(true)} />
         </div>
         <div className="scroll">
+          {(o || clipboard) && (
+            <div className="selectionActions">
+              {o instanceof ActiveSelection && (
+                <button className="solid" onClick={groupItems}>
+                  Group
+                </button>
+              )}
+              {o instanceof Group && !(o instanceof ActiveSelection) && (
+                <button className="solid" onClick={ungroupItems}>
+                  Ungroup
+                </button>
+              )}
+              {o && (
+                <button
+                  onClick={() => {
+                    copyItems();
+                    navigator.clipboard
+                      ?.writeText("Ricreates layers")
+                      .catch(() =>
+                        notify(
+                          "Use Paste in the editor to insert copied layers.",
+                        ),
+                      );
+                  }}
+                >
+                  <Copy />
+                  Copy
+                </button>
+              )}
+              {clipboard && <button onClick={() => pasteItems()}>Paste</button>}
+              {o instanceof ActiveSelection && (
+                <Icon label="Delete selected" icon={Trash2} onClick={remove} />
+              )}
+            </div>
+          )}
+          {tool === "Layers" && (
+            <p>
+              Drag over objects on the canvas or Shift-click to select multiple
+              layers.
+            </p>
+          )}
           {tool === "Adjust" &&
             (img
               ? Object.entries(groups).map(([g, items]) => (
@@ -1115,6 +1597,12 @@ function App() {
             ))}
           {tool === "Crop" && (
             <>
+              {img && (
+                <button className="solid wide" onClick={() => D("Crop photo")}>
+                  Crop photo
+                </button>
+              )}
+              <h3>Canvas size</h3>
               {sizing}
               <hr />
               {o && (
@@ -1136,7 +1624,7 @@ function App() {
               )}
             </>
           )}
-          {tool === "Images" && (
+          {tool === "Uploads" && (
             <>
               <button className="solid wide" onClick={() => pick(true)}>
                 <ImagePlus />
@@ -1147,9 +1635,33 @@ function App() {
                 Open photo or project
               </button>
               <p>
-                Paste a copied image to add a layer. Drop a file to open it as a
-                document.
+                Paste or drop photos here. Click an upload to add another copy
+                on any page.
               </p>
+              <div className="uploads">
+                {uploads.map(({ src, name }, i) => (
+                  <button
+                    key={i}
+                    title={"Add " + name}
+                    onClick={() =>
+                      run(async () => {
+                        const pic = await picture(src);
+                        pic.scale(
+                          Math.min(
+                            (W * 0.75) / pic.width,
+                            (H * 0.75) / pic.height,
+                            1,
+                          ),
+                        );
+                        loading = false;
+                        add(pic, name);
+                      })
+                    }
+                  >
+                    <img src={src} alt={name} />
+                  </button>
+                ))}
+              </div>
             </>
           )}
           {tool === "Draw" && (
@@ -1398,13 +1910,51 @@ function App() {
                 .map((l, j) => (
                   <div
                     key={j}
-                    className={"row layer " + (l === o ? "active" : "")}
+                    draggable
+                    title="Drag to reorder layers"
+                    onDragStart={(e) =>
+                      e.dataTransfer.setData(
+                        "application/x-layer",
+                        String(objects().indexOf(l)),
+                      )
+                    }
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.currentTarget.classList.add("over");
+                    }}
+                    onDragLeave={(e) =>
+                      e.currentTarget.classList.remove("over")
+                    }
+                    onDrop={(e) => {
+                      e.currentTarget.classList.remove("over");
+                      const n = e.dataTransfer.getData("application/x-layer");
+                      if (n === "") return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const moved = objects()[Number(n)];
+                      if (moved) {
+                        canvas.moveObjectTo(moved, objects().indexOf(l));
+                        canvas.setActiveObject(moved);
+                        commit();
+                      }
+                    }}
+                    className={
+                      "row layer " +
+                      (canvas?.getActiveObjects().includes(l) ? "active" : "")
+                    }
                   >
                     <button
-                      onClick={() => {
-                        canvas.setActiveObject(l);
-                        canvas.requestRenderAll();
-                        refresh();
+                      onClick={(e) => {
+                        const chosen = selectionItems();
+                        selectItems(
+                          e.shiftKey
+                            ? objects().filter((item) =>
+                                item === l
+                                  ? !chosen.includes(l)
+                                  : chosen.includes(item),
+                              )
+                            : [l],
+                        );
                       }}
                     >
                       {l.base ? <img src={l.srcData} /> : <Layers />}
@@ -1421,7 +1971,7 @@ function App() {
                     />
                   </div>
                 ))}
-              {o && (
+              {o && !(o instanceof ActiveSelection) && (
                 <>
                   <div className="row">
                     <Icon
@@ -1443,24 +1993,49 @@ function App() {
                     <Icon
                       icon={Copy}
                       label="Duplicate"
-                      onClick={async () => {
-                        const c = img
-                          ? await picture(img.srcData)
-                          : await o.clone();
-                        if (img) {
-                          c.original = img.original;
-                          c.set(snapshot().layers[objects().indexOf(o)].props);
-                          grade(c, img.grade);
-                        }
-                        c.set({ left: o.left + 15, top: o.top + 15 });
-                        c.label = o.label;
-                        canvas.add(c);
-                        canvas.setActiveObject(c);
-                        commit();
-                      }}
+                      onClick={() =>
+                        pasteItems(
+                          { layers: selectionItems().map(layerData) },
+                          true,
+                        )
+                      }
                     />
                     <Icon icon={Trash2} label="Delete layer" onClick={remove} />
                   </div>
+                  <button
+                    onClick={() => {
+                      canvas.centerObject(o);
+                      commit();
+                    }}
+                  >
+                    Center layer
+                  </button>
+                  <label>
+                    Blend mode
+                    <select
+                      value={o.globalCompositeOperation}
+                      onChange={(e) =>
+                        change({ globalCompositeOperation: e.target.value })
+                      }
+                    >
+                      {[
+                        "source-over",
+                        "multiply",
+                        "screen",
+                        "overlay",
+                        "darken",
+                        "lighten",
+                        "difference",
+                        "soft-light",
+                        "color-burn",
+                        "luminosity",
+                      ].map((v) => (
+                        <option key={v} value={v}>
+                          {v === "source-over" ? "Normal" : v}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <Slider
                     name="Opacity"
                     min={0}
@@ -1498,17 +2073,38 @@ function App() {
         >
           <article
             className={
-              dialog === "Print sheet"
-                ? "sheetDialog"
-                : dialog === "Refine edges"
-                  ? "refine"
-                  : ""
+              dialog === "Crop photo"
+                ? "cropDialog"
+                : dialog === "Print sheet"
+                  ? "sheetDialog"
+                  : dialog === "Refine edges"
+                    ? "refine"
+                    : ""
             }
           >
             <div className="row">
               <h2>{dialog}</h2>
               <Icon icon={X} label="Close" onClick={() => D("")} />
             </div>
+            {dialog === "Canvas background" && (
+              <>
+                <Background
+                  value={backgroundValue()}
+                  load={loadBackdrop}
+                  onChange={(choice) => {
+                    setBackdrop(choice);
+                    commit();
+                  }}
+                />
+                <p>
+                  Choose Transparent to keep the checkerboard area clear in PNG
+                  or WebP exports. A photo layer can cover the background.
+                </p>
+                <button className="solid" onClick={() => D("")}>
+                  Done
+                </button>
+              </>
+            )}
             {dialog === "Refine edges" && img && (
               <Refine
                 img={img}
@@ -1540,11 +2136,11 @@ function App() {
                 </button>
                 <button onClick={project}>
                   <Save />
-                  Save project (.mikasa)
+                  Save project (.ricreates)
                 </button>
                 <button onClick={() => D("Export")}>
                   <FileImage />
-                  Export image
+                  Export pages
                 </button>
                 <button onClick={() => D("Print sheet")}>
                   <Printer />
@@ -1552,7 +2148,22 @@ function App() {
                 </button>
               </>
             )}
-            {dialog === "Theme" &&
+            {dialog === "Crop photo" && img && (
+              <CropPhoto
+                img={img}
+                apply={(p) => {
+                  change(p);
+                  D("");
+                }}
+              />
+            )}
+            {dialog === "Settings" && (
+              <p>
+                Choose a color theme for your workspace. Projects autosave in
+                this browser. Download a .ricreates file to keep a backup.
+              </p>
+            )}
+            {["Settings", "Theme"].includes(dialog) &&
               themes.map((t) => (
                 <button
                   key={t}
@@ -1571,7 +2182,7 @@ function App() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   title = e.target.elements.doc.value.trim() || "Untitled";
-                  commit();
+                  schedule();
                   D("");
                 }}
               >
@@ -1583,20 +2194,26 @@ function App() {
             {dialog === "Export" && (
               <>
                 <p>
-                  {title} · {W} × {H} pixels
+                  {title} · Page {active + 1} · {W} × {H} pixels
                 </p>
-                <select value={format} onChange={(e) => E(e.target.value)}>
-                  {["PNG", "JPEG", "WebP"].map((k) => (
+                <select
+                  aria-label="Export format"
+                  value={format}
+                  onChange={(e) => E(e.target.value)}
+                >
+                  {["PNG", "JPEG", "WebP", "PDF"].map((k) => (
                     <option key={k}>{k}</option>
                   ))}
                 </select>
-                {format !== "PNG" && (
+                {["JPEG", "WebP"].includes(format) && (
                   <Slider name="Quality" min={1} value={quality} onChange={Q} />
                 )}
-                <button className="solid" onClick={output}>
-                  <Download />
-                  Download {format}
-                </button>
+                <PagePicker
+                  pages={pages.map((p, i) => (i === active ? { W, H } : p))}
+                  active={active}
+                  format={format}
+                  output={output}
+                />
                 <button className="outline" onClick={() => D("Print sheet")}>
                   <Printer />
                   Print sheet
