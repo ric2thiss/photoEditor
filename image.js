@@ -54,6 +54,8 @@ export function paint(img, values = {}) {
       d[j + 1] = tables[1][d[j + 1]];
       d[j + 2] = tables[2][d[j + 2]];
     }
+  if (values.sharpness || values.noise)
+    enhancePixels(frame, values.sharpness || 0, values.noise || 0);
   ctx.putImageData(frame, 0, 0);
   if (g) {
     ctx.filter = "none";
@@ -128,4 +130,46 @@ export async function cut(img, tolerance) {
     ctx.drawImage(m.canvas, 0, 0, width, height);
   }
   return ctx.canvas.toDataURL();
+}
+
+// Work from an unchanged three-row window. Smooth low-contrast noise and
+// sharpen luminance only, without mixing transparent edges into the subject.
+export function enhancePixels(frame, sharpness, noise) {
+  const { width: w, height: h, data } = frame;
+  const stride = w * 4;
+  let prev = data.slice(0, stride),
+    row = data.slice(stride, 2 * stride),
+    next = new Uint8ClampedArray(stride);
+  const gain = sharpness / 55,
+    smooth = noise / 100;
+  for (let y = 1; y < h - 1; y++) {
+    next.set(data.subarray((y + 1) * stride, (y + 2) * stride));
+    for (let x = 4; x < stride - 4; x += 4) {
+      if (
+        !row[x + 3] ||
+        Math.min(prev[x + 3], next[x + 3], row[x - 1], row[x + 7]) <
+          row[x + 3] * 0.8
+      )
+        continue;
+      const dr = row[x] - (prev[x] + next[x] + row[x - 4] + row[x + 4]) * 0.25;
+      const dg =
+        row[x + 1] -
+        (prev[x + 1] + next[x + 1] + row[x - 3] + row[x + 5]) * 0.25;
+      const db =
+        row[x + 2] -
+        (prev[x + 2] + next[x + 2] + row[x - 2] + row[x + 6]) * 0.25;
+      const detail = 0.299 * dr + 0.587 * dg + 0.114 * db;
+      const edge = Math.min(1, Math.abs(detail) / 12);
+      const boost = gain * Math.max(-18, Math.min(18, detail)) * edge;
+      const reduction = smooth * (1 - edge);
+      const i = y * stride + x;
+      data[i] += boost - reduction * dr;
+      data[i + 1] += boost - reduction * dg;
+      data[i + 2] += boost - reduction * db;
+    }
+    const old = prev;
+    prev = row;
+    row = next;
+    next = old;
+  }
 }

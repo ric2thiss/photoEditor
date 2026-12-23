@@ -1,3 +1,6 @@
+import { Attire, fitAttire, collar } from "./Attire";
+import { Shirt } from "lucide-react";
+import { StudioText, registerFont, uploadFont } from "./lettering";
 import { TextTools, loadFont, textToggle } from "./TextTools";
 import { GuideOverlay, GuidePanel, readGuides } from "./Guides";
 import { House, HardDrive, Ruler, Grid2X2 } from "lucide-react";
@@ -7,7 +10,7 @@ import { packHistory, unpackHistory } from "./history";
 import { CanvasFill } from "./Studio";
 import { PagePicker, exportPages } from "./PageExport";
 import { Home, Hints, CropPhoto, records } from "./Studio";
-import { keys, shortcuts, paths, Outline, extract, enhance } from "./extras";
+import { keys, shortcuts, paths, Outline, extract } from "./extras";
 import Refine from "./Refine";
 import PrintSheet from "./PrintSheet";
 import Background from "./Background";
@@ -21,7 +24,6 @@ import {
   Group,
   util,
   FabricImage,
-  Textbox,
   Rect,
   Ellipse,
   Triangle,
@@ -89,6 +91,7 @@ const tools = {
   Crop,
   Select: Lasso,
   Enhance: ScanSearch,
+  Attire: Shirt,
   Text: Type,
   Shapes,
   Draw: Brush,
@@ -192,8 +195,9 @@ function save(url, name) {
   a.click();
 }
 const layerProps =
-  "left top width height scaleX scaleY angle flipX flipY opacity visible fill stroke strokeWidth fontFamily fontSize fontWeight fontStyle underline linethrough charSpacing lineHeight textBackgroundColor paintFirst textAlign text rx ry label cropX cropY globalCompositeOperation skewX skewY";
-let guides = [];
+  "left top width height scaleX scaleY angle flipX flipY opacity visible fill stroke strokeWidth fontFamily fontSize fontWeight fontStyle underline linethrough charSpacing lineHeight textBackgroundColor paintFirst bend effect effectColor effectSize effectX effectY attire textAlign text rx ry label cropX cropY globalCompositeOperation skewX skewY";
+let guides = [],
+  projectFonts = [];
 function changeGuides(next) {
   guides = next;
   commit();
@@ -340,6 +344,7 @@ let pages = [],
   showEditor,
   zoomLevel = 1;
 function controls(o) {
+  if (o.attire) o.perPixelTargetFind = true;
   o.set({
     cornerSize: 13 / zoomLevel,
     touchCornerSize: 22 / zoomLevel,
@@ -356,6 +361,7 @@ function documentData() {
       ? pages[0]
       : { ricreates: 1, title, pages: [...pages], active }),
     uploads: [...uploads],
+    fonts: projectFonts,
     history: packHistory(
       pages.map((_, i) => (i === active ? { past, future } : histories[i])),
       uploads,
@@ -392,7 +398,8 @@ function schedule() {
 function init(doc, key) {
   clipboard = null;
   id = key || crypto.randomUUID();
-  const { history, uploads: storedUploads, ...single } = doc;
+  const { history, fonts, uploads: storedUploads, ...single } = doc;
+  projectFonts = fonts || [];
   pages = doc.pages || [single];
   active = doc.active ?? 0;
   uploads = Array.isArray(storedUploads)
@@ -406,7 +413,7 @@ function init(doc, key) {
   histories = unpackHistory(history, pages, uploads, valid);
   for (const page of pages)
     for (const l of page.layers)
-      if (l.src && !uploads.some((a) => a.src === l.src))
+      if (l.src && !l.props.attire && !uploads.some((a) => a.src === l.src))
         uploads.push({ src: l.src, name: l.props.label || "Photo" });
   ({ past, future } = histories[active] ?? { past: [snapshot()], future: [] });
   showEditor();
@@ -428,6 +435,10 @@ async function resume(doc, key) {
       ))
   )
     throw Error("Invalid pages");
+  if (doc.fonts !== undefined) {
+    if (!Array.isArray(doc.fonts)) throw Error("Invalid project fonts");
+    for (const font of doc.fonts) await registerFont(font);
+  }
   await restore(
     doc.pages ? { ...doc.pages[doc.active], title: doc.title } : doc,
   );
@@ -549,7 +560,7 @@ async function loadLayers(doc) {
       }
       if (l.type === "textbox") {
         await loadFont(p.fontFamily);
-        return new Textbox(p.text, p);
+        return new StudioText(p.text, p);
       }
       if (l.type === "path") return new Path(l.path, p);
       const Shape = { rect: Rect, triangle: Triangle, ellipse: Ellipse }[
@@ -755,6 +766,7 @@ function App() {
     [selection, setSelection] = useState("Lasso"),
     [factor, setFactor] = useState(2),
     [amount, setAmount] = useState(40),
+    [noise, setNoise] = useState(20),
     [collapsed, K] = useState(false);
   refresh = () => draw((n) => n + 1);
   notify = (m) => {
@@ -792,6 +804,50 @@ function App() {
         v.scrollBy(r.left + r.width * fx - x, r.top + r.height * fy - y);
       }),
     );
+  }
+  const photoTarget =
+    img && !img.attire
+      ? img
+      : objects().findLast(
+          (l) => l.base && l.visible && !l.attire && !l.backdrop,
+        );
+  function enhancePhoto(scale) {
+    if (!photoTarget) return;
+    run(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      grade(photoTarget, { ...photoTarget.grade, sharpness: amount, noise });
+      if (scale !== 1)
+        resize(Math.round(W * scale), Math.round(H * scale), "Fill", 50, 50);
+      canvas.setActiveObject(photoTarget);
+      loading = false;
+      commit();
+      notify("Photo enhanced · " + W + " × " + H + " px");
+    });
+  }
+  function applyAttire({ label, url }) {
+    run(async () => {
+      const response = await fetch(url);
+      if (!response.ok) throw Error("Unable to load outfit");
+      const item = await picture(await read(await response.blob()));
+      item.attire = label;
+      item.label = label;
+      fitAttire(item, W, H);
+      if (o?.attire) {
+        const index = objects().indexOf(o);
+        item.set({
+          left: o.left,
+          top: o.top + (collar(o) - collar(item)) * o.height * o.scaleY,
+          scaleX: o.scaleX,
+          scaleY: o.scaleY,
+          angle: o.angle,
+        });
+        canvas.remove(o);
+        canvas.insertAt(index, item);
+      } else canvas.add(item);
+      canvas.setActiveObject(item);
+      loading = false;
+      commit();
+    });
   }
   function panel(t) {
     setPoints([]);
@@ -1840,6 +1896,22 @@ function App() {
           {tool === "Text" && (
             <TextTools
               text={o?.type === "textbox" ? o : null}
+              customFonts={projectFonts}
+              importFont={(file) =>
+                run(async () => {
+                  const entry = await uploadFont(file);
+                  if (!projectFonts.some((f) => f.family === entry.family))
+                    projectFonts = [...projectFonts, entry];
+                  if (o?.type === "textbox" && selected() === o) {
+                    if (o.isEditing) o.exitEditing();
+                    o.set({ fontFamily: entry.family });
+                    o.setCoords();
+                    loading = false;
+                    commit();
+                  } else schedule();
+                  notify(entry.name + " added to this project");
+                })
+              }
               color={color}
               setColor={C}
               maxSize={Math.max(300, W / 2)}
@@ -1847,16 +1919,18 @@ function App() {
               change={(p, live) => {
                 if (selected() !== o) return;
                 if (o.isEditing) o.exitEditing();
+                o.set(p);
+                o.syncEffect();
+                if ("bend" in p) o.initDimensions();
+                o.setCoords();
                 if (live) {
-                  o.set(p);
-                  o.setCoords();
                   canvas.requestRenderAll();
                   refresh();
-                } else change(p);
+                } else commit();
               }}
               create={async (text, fontFamily, scale, fontWeight) => {
                 await loadFont(fontFamily);
-                const t = new Textbox(text, {
+                const t = new StudioText(text, {
                   width: W * 0.75,
                   fontSize: Math.max(1, Math.round(Math.min(W, H * 2) * scale)),
                   fontFamily,
@@ -1924,59 +1998,105 @@ function App() {
               })}
             </>
           )}
-          {tool === "Enhance" && (
-            <>
-              <p>
-                Upscale and sharpen the visible canvas. Original layers stay
-                hidden underneath the enhanced copy.
-              </p>
-              <label>Resolution</label>
-              <select
-                value={factor}
-                onChange={(e) => setFactor(+e.target.value)}
-              >
-                {[1, 1.5, 2, 3, 4].map((f) => (
-                  <option key={f} value={f}>
-                    {f}× · {Math.round(W * f)} × {Math.round(H * f)} px
-                  </option>
-                ))}
-              </select>
-              <Slider
-                name="Sharpness"
-                value={amount}
-                min={0}
-                onChange={setAmount}
-              />
-              {!valid(Math.round(W * factor), Math.round(H * factor)) ? (
-                <p>
-                  Choose a smaller scale. Maximum 32 megapixels and 10,000 px
-                  per side.
-                </p>
-              ) : (
-                <button
-                  className="wide solid"
-                  onClick={() =>
-                    run(async () => {
-                      const w = Math.round(W * factor),
-                        h = Math.round(H * factor);
-                      await new Promise((resolve) => setTimeout(resolve, 50));
-                      canvas.discardActiveObject();
-                      const photo = await picture(
-                        enhance(canvas.toCanvasElement(), w, h, amount),
-                      );
-                      resize(w, h, "Fill", 50, 50);
-                      for (const layer of objects()) layer.visible = false;
-                      loading = false;
-                      add(photo, "Enhanced " + factor + "×");
-                      panel("Layers");
-                    })
-                  }
-                >
-                  Enhance resolution
-                </button>
-              )}
-            </>
+          {tool === "Attire" && (
+            <Attire
+              selected={o}
+              choose={applyAttire}
+              upload={() => {
+                const file = document.createElement("input");
+                file.type = "file";
+                file.accept = "image/*";
+                file.onchange = async () => {
+                  await openFile(file.files[0]);
+                  panel("Attire");
+                };
+                file.click();
+              }}
+              resize={(w, h) => resize(w, h, "Fill", 50, 50)}
+              sizes={sizes}
+              print={() => D("Print sheet")}
+              fit={() => {
+                fitAttire(o, W, H);
+                commit();
+              }}
+              adjust={(p) => {
+                o.set(p);
+                o.setCoords();
+                canvas.requestRenderAll();
+                refresh();
+              }}
+              commit={commit}
+              Slider={Slider}
+              w={W}
+              h={H}
+            />
           )}
+          {tool === "Enhance" &&
+            (photoTarget ? (
+              <>
+                <p>
+                  Enhance {photoTarget.label || "photo"} from its original
+                  pixels. Text and other layers stay editable.
+                </p>
+                <Slider
+                  name="Sharpness"
+                  value={amount}
+                  min={0}
+                  onChange={setAmount}
+                />
+                <Slider
+                  name="Noise reduction"
+                  value={noise}
+                  min={0}
+                  onChange={setNoise}
+                />
+                <button className="solid wide" onClick={() => enhancePhoto(1)}>
+                  Enhance photo
+                </button>
+                <button
+                  className="outline wide"
+                  onClick={() => {
+                    const { sharpness, noise, ...rest } = photoTarget.grade;
+                    grade(photoTarget, rest);
+                    commit();
+                  }}
+                >
+                  Reset detail
+                </button>
+                <hr />
+                <h3>Upscale page</h3>
+                <select
+                  aria-label="Resolution"
+                  value={factor}
+                  onChange={(e) => setFactor(+e.target.value)}
+                >
+                  {[1.5, 2, 3, 4].map((f) => (
+                    <option key={f} value={f}>
+                      {f}× · {Math.round(W * f)} × {Math.round(H * f)} px
+                    </option>
+                  ))}
+                </select>
+                {valid(Math.round(W * factor), Math.round(H * factor)) ? (
+                  <button
+                    className="outline wide"
+                    onClick={() => enhancePhoto(factor)}
+                  >
+                    Enhance resolution
+                  </button>
+                ) : (
+                  <p>
+                    Choose a smaller scale. Maximum 32 MP and 10,000 px per
+                    side.
+                  </p>
+                )}
+                <p>
+                  Applies the detail settings and resizes all layers. Upscaling
+                  cannot restore missing detail.
+                </p>
+              </>
+            ) : (
+              unavailable
+            ))}
           {tool === "Select" &&
             (img ? (
               <>

@@ -207,7 +207,7 @@ try {
   await p.getByText("Selection", { exact: true }).waitFor();
   await p.keyboard.press("e");
   await click("Enhance resolution");
-  await p.getByText("826 × 1062 px").waitFor();
+  await p.getByText("826 × 1062 px", { exact: true }).waitFor();
   await p.keyboard.press("u");
   await click("Star");
   assert.equal(

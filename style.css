@@ -1989,3 +1989,65 @@ article .fillChoice input.fillHex {
 .highlighter input[type="color"] {
   margin: 0;
 }
+.uploadFont {
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  border: 1px dashed var(--track);
+  border-radius: 8px;
+  padding: 11px;
+  overflow: hidden;
+  margin: 8px 0;
+}
+.uploadFont input[type="file"] {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+  margin: 0;
+}
+.uploadFont:focus-within {
+  outline: 2px solid var(--accent, #748aff);
+}
+.textTools small {
+  display: block;
+  color: var(--muted);
+  line-height: 1.4;
+  margin: 4px 0 12px;
+}
+.fxOptions {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 4px;
+  margin: 8px 0 14px;
+}
+.fxOptions button {
+  border: 1px solid var(--line);
+  font-size: 11px;
+  padding: 9px 1px;
+}
+.fxOptions button[aria-pressed="true"],
+.outfits button[aria-pressed="true"] {
+  background: var(--active);
+  border-color: var(--accent, #748aff);
+}
+.outfits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.outfits button {
+  flex-direction: column;
+  padding: 6px;
+  border: 1px solid var(--line);
+  min-width: 0;
+  font-size: 12px;
+  white-space: normal;
+}
+.outfits img {
+  width: 100%;
+  background: #dae1f5;
+  border-radius: 6px;
+}

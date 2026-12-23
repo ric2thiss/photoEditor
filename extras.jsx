@@ -11,6 +11,7 @@ export const keys = {
   Uploads: "I",
   Layers: "Y",
   Enhance: "E",
+  Attire: "J",
 };
 export const shortcuts = {
   ...keys,
@@ -142,22 +143,4 @@ export async function extract(img, points, auto) {
     y,
     url: auto ? await cut(ctx.canvas, -1) : ctx.canvas.toDataURL(),
   };
-}
-export function enhance(source, w, h, strength) {
-  const ctx = surface(w, h);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(source, 0, 0, w, h);
-  if (strength) {
-    const f = ctx.getImageData(0, 0, w, h),
-      d = f.data;
-    ctx.filter = "blur(1.4px)";
-    ctx.globalCompositeOperation = "copy";
-    ctx.drawImage(ctx.canvas, 0, 0);
-    const low = ctx.getImageData(0, 0, w, h).data;
-    for (let i = 0; i < d.length; i += 4)
-      for (let j = i; j < i + 3; j++) d[j] += ((d[j] - low[j]) * strength) / 50;
-    ctx.putImageData(f, 0, 0);
-  }
-  return ctx.canvas.toDataURL();
 }

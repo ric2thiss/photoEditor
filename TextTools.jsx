@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  Upload,
   Bold,
   Italic,
   Underline,
@@ -52,18 +53,23 @@ export function textToggle(o, label) {
   return { [prop]: o[prop] === on ? off : on };
 }
 
-function FontPicker({ value, choose }) {
+function FontPicker({ value, choose, customFonts }) {
+  const labels = new Map(customFonts.map((f) => [f.family, f.name]));
+  const listByType = { Uploaded: [...labels.keys()], ...families };
+  const label = (key) => labels.get(key) || key;
   const [open, setOpen] = useState(false),
     [query, search] = useState("");
-  const match = fonts.filter(
-    (font) =>
-      font.toLowerCase().includes(query.trim().toLowerCase()) ||
-      Object.entries(families).some(
-        ([category, list]) =>
-          category.toLowerCase().includes(query.trim().toLowerCase()) &&
-          list.includes(font),
-      ),
-  );
+  const match = Object.values(listByType)
+    .flat()
+    .filter(
+      (font) =>
+        label(font).toLowerCase().includes(query.trim().toLowerCase()) ||
+        Object.entries(listByType).some(
+          ([category, list]) =>
+            category.toLowerCase().includes(query.trim().toLowerCase()) &&
+            list.includes(font),
+        ),
+    );
   return (
     <>
       <button
@@ -72,7 +78,7 @@ function FontPicker({ value, choose }) {
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <span style={{ fontFamily: value }}>{value}</span>
+        <span style={{ fontFamily: value }}>{label(value)}</span>
         <ChevronDown />
       </button>
       {open && (
@@ -86,7 +92,7 @@ function FontPicker({ value, choose }) {
             onChange={(e) => search(e.target.value)}
           />
           <div className="fontList">
-            {Object.entries(families).map(([category, list]) => {
+            {Object.entries(listByType).map(([category, list]) => {
               const names = list.filter((name) => match.includes(name));
               return names.length ? (
                 <React.Fragment key={category}>
@@ -102,7 +108,7 @@ function FontPicker({ value, choose }) {
                         search("");
                       }}
                     >
-                      {name}
+                      {label(name)}
                       {value === name && <Check />}
                     </button>
                   ))}
@@ -143,6 +149,8 @@ function Numeric({ label, value, min, max, step = 1, set }) {
   );
 }
 export function TextTools({
+  customFonts,
+  importFont,
   text,
   create,
   change,
@@ -161,6 +169,36 @@ export function TextTools({
         <Plus />
         Add text
       </button>
+      <label className="uploadFont">
+        <Upload />
+        Upload font
+        <input
+          aria-label="Upload font"
+          type="file"
+          accept=".ttf,.otf,.woff,.woff2"
+          onChange={(e) => {
+            const file = e.target.files[0];
+            e.target.value = "";
+            if (file) importFont(file);
+          }}
+        />
+      </label>
+      <small>
+        TTF, OTF, WOFF or WOFF2 · 12 MB max. Use fonts you can embed in this
+        project.
+      </small>
+      {!o &&
+        customFonts.map((f) => (
+          <button
+            className="fontCurrent"
+            key={f.family}
+            style={{ fontFamily: f.family }}
+            onClick={() => create("Your text", f.family, 0.08, "normal")}
+          >
+            {f.name}
+            <Plus />
+          </button>
+        ))}
       {!o && (
         <>
           <h3>Text styles</h3>
@@ -185,6 +223,7 @@ export function TextTools({
       {o && (
         <>
           <FontPicker
+            customFonts={customFonts}
             value={o.fontFamily}
             choose={async (font) => {
               await loadFont(font);
@@ -295,6 +334,99 @@ export function TextTools({
             />
           </div>
           <h3>Text effects</h3>
+          <div className="fxOptions">
+            {["None", "Shadow", "Glow", "Neon"].map((effect) => (
+              <button
+                key={effect}
+                aria-pressed={(o.effect || "None") === effect}
+                onClick={() =>
+                  change({
+                    effect,
+                    effectColor:
+                      effect === "Shadow"
+                        ? "#19213b"
+                        : effect === "Glow"
+                          ? "#7054ff"
+                          : "#ff268d",
+                    effectSize: Math.max(
+                      2,
+                      Math.round(
+                        o.fontSize * (effect === "Shadow" ? 0.08 : 0.18),
+                      ),
+                    ),
+                  })
+                }
+              >
+                {effect}
+              </button>
+            ))}
+          </div>
+          {o.effect && o.effect !== "None" && (
+            <>
+              <div className="textFields">
+                <label>
+                  Effect color
+                  <input
+                    type="color"
+                    aria-label="Effect color"
+                    value={o.effectColor}
+                    onChange={(e) => change({ effectColor: e.target.value })}
+                  />
+                </label>
+                <Numeric
+                  label="Blur radius"
+                  min={0}
+                  max={500}
+                  value={o.effectSize}
+                  set={(effectSize) => change({ effectSize })}
+                />
+              </div>
+              {o.effect === "Shadow" && (
+                <div className="textFields">
+                  {["X", "Y"].map((axis, i) => (
+                    <Numeric
+                      key={axis}
+                      label={"Offset " + axis}
+                      min={-500}
+                      max={500}
+                      value={o["effect" + axis] ?? (i ? 6 : 5)}
+                      set={(v) => change({ ["effect" + axis]: v })}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          <div className="slider">
+            <label>
+              Curve<output>{o.bend || 0}</output>
+            </label>
+            <input
+              aria-label="Curve"
+              type="range"
+              min={-100}
+              max={100}
+              value={o.bend || 0}
+              style={{
+                "--pos": ((o.bend || 0) + 100) / 2 + "%",
+                "--zero": "50%",
+              }}
+              onChange={(e) => change({ bend: +e.target.value }, true)}
+              onPointerUp={finish}
+              onKeyUp={finish}
+            />
+          </div>
+          <div className="fxOptions">
+            {[
+              ["Arch up", 60],
+              ["Straight", 0],
+              ["Arch down", -60],
+            ].map(([label, bend]) => (
+              <button key={label} onClick={() => change({ bend })}>
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="textFields">
             <Numeric
               label="Outline width"

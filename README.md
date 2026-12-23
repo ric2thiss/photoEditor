@@ -39,7 +39,9 @@ After Remove BG, choose White, Blue, Red, a custom color, Transparent or Upload 
 
 - Press ? for the shortcut list. Ctrl + scroll over the workspace zooms between 1% and 1600%. Use 0 to fit, 1 for actual size and H to pan.
 - L opens Select. Draw a lasso or rectangle on the active photo and copy the area or isolate its main subject. The original layer is hidden and can be shown again.
-- E opens Enhance. The visible composition is resampled with high-quality browser interpolation and adjustable unsharp masking. Hidden originals remain editable. Upscaling cannot reconstruct missing detail. Large images can require substantial RAM.
+- E opens Enhance. Adjust sharpness and noise reduction on a photo while keeping layers editable. Upscaling cannot reconstruct missing detail.
+- J opens Attire. Choose an ID size, add a navy suit or charcoal blazer and manually fit the collar to the portrait. Check whether the recipient accepts edited photos.
+- Upload TTF, OTF, WOFF or WOFF2 fonts up to 12 MB each. Only embed fonts you have rights to share. Text supports shadow, glow, neon and curves. Curved text straightens during editing.
 - M opens Theme, including Light and Dark. U opens Shapes. G opens background removal. Auto uses a bundled 44 MB model loaded on first use. Refine edges opens after removal. Use Erase or Restore, adjust brush size and softness, and zoom with Ctrl + wheel. Ctrl + Z / Y undo and redo individual strokes. Apply changes commits the brush session. Reopen it via Remove BG → Erase & restore. Earlier project files cannot recover pixels already discarded by an older version.
 
 ## Assets
