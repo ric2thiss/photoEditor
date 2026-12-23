@@ -26,6 +26,8 @@ export function fitAttire(item, w, h) {
 export function Attire({
   selected,
   removeBackground,
+  color,
+  setColor,
   choose,
   upload,
   resize,
@@ -45,8 +47,8 @@ export function Attire({
         Open portrait
       </button>
       <p>
-        Choose a size and outfit. Auto-fit uses your face and shoulders on this
-        device. Use a front-facing photo.
+        Choose a size to crop and center your face. Use a front-facing photo and
+        check the framing before printing.
       </p>
       <label>ID photo size</label>
       <select
@@ -68,10 +70,44 @@ export function Attire({
       <button
         className="wide outline"
         disabled={!removeBackground}
-        onClick={removeBackground}
-        title="Automatically isolate the portrait on a white background"
+        onClick={() => resize(w, h)}
+        title="Center the eyes and crop to the current canvas"
       >
-        Remove ID background
+        Auto-crop face
+      </button>
+      <label>
+        ID background color{" "}
+        <input
+          aria-label="ID background color"
+          type="color"
+          value={color}
+          onChange={(e) => setColor(e.target.value)}
+        />
+      </label>
+      <div className="idColors">
+        {Object.entries({
+          White: "#ffffff",
+          Blue: "#2472ce",
+          Red: "#ce2839",
+          Gray: "#dedede",
+        }).map(([name, value]) => (
+          <button
+            key={name}
+            title={name}
+            aria-label={name + " ID background"}
+            aria-pressed={value === color}
+            style={{ background: value }}
+            onClick={() => setColor(value)}
+          />
+        ))}
+      </div>
+      <button
+        className="wide outline"
+        disabled={!removeBackground}
+        onClick={removeBackground}
+        title="Automatically isolate the portrait and apply the selected color"
+      >
+        {color === "#ffffff" ? "Remove ID background" : "Apply ID background"}
       </button>
       <div className="outfits">
         {outfits.map((option) => (

@@ -18,14 +18,16 @@ export default function PrintSheet({ canvas, title }) {
     [width, height] = size,
     margin = edge ? 0 : 3,
     gap = edge ? 0 : 2;
-  const [counts, setCounts] = useState(() => {
-    const match = formats.findIndex(
-      ([, w, h]) =>
-        Math.round((w * 300) / 25.4) === source.width &&
-        Math.round((h * 300) / 25.4) === source.height,
-    );
-    return formats.map((_, i) => (i === (match < 0 ? 2 : match) ? 4 : 0));
-  });
+  const match = formats.findIndex(
+    ([, w, h]) =>
+      Math.round((w * 300) / 25.4) === source.width &&
+      Math.round((h * 300) / 25.4) === source.height,
+  );
+  const [counts, setCounts] = useState(() =>
+    formats.map((_, i) =>
+      i === (match < 0 ? 2 : match) ? Math.min(4, capacity(i)) : 0,
+    ),
+  );
   const [x, X] = useState(50),
     [y, Y] = useState(50),
     [index, setIndex] = useState(0),
@@ -46,11 +48,14 @@ export default function PrintSheet({ canvas, title }) {
       ),
     );
   }
-  function fill(i) {
+  function capacity(i) {
     const [, w, h] = formats[i];
-    const n =
+    return (
       Math.floor((width - 2 * margin + gap + 1e-6) / (w + gap)) *
-      Math.floor((height - 2 * margin + gap + 1e-6) / (h + gap));
+      Math.floor((height - 2 * margin + gap + 1e-6) / (h + gap))
+    );
+  }
+  function fill(i, n = capacity(i)) {
     setIndex(0);
     setCounts(formats.map((_, j) => (j === i ? n : 0)));
   }
@@ -118,6 +123,27 @@ export default function PrintSheet({ canvas, title }) {
             <option value="A4">A4 · 210 × 297 mm</option>
           </select>
         </label>
+        {match >= 0 && (
+          <label>
+            Copies on one sheet · {formats[match][0]}
+            <select
+              aria-label="Copies on one sheet"
+              value={
+                total === counts[match] && total <= capacity(match) ? total : ""
+              }
+              onChange={(e) => fill(match, Number(e.target.value))}
+            >
+              <option disabled value="">
+                Choose copies
+              </option>
+              {Array.from({ length: capacity(match) }, (_, i) => (
+                <option key={i} value={i + 1}>
+                  {i + 1} of {capacity(match)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="quantity">
           <strong>Copies by size</strong>
           <button onClick={() => setCounts(counts.map(() => 0))}>

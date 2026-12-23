@@ -2051,3 +2051,18 @@ article .fillChoice input.fillHex {
   background: #dae1f5;
   border-radius: 6px;
 }
+.idColors {
+  display: flex;
+  gap: 10px;
+  padding: 6px 3px 10px;
+}
+.idColors button {
+  width: 28px;
+  height: 28px;
+  border: 1px solid #8888;
+  border-radius: 50%;
+}
+.idColors button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

@@ -1,4 +1,4 @@
-import { autoFit } from "./pose";
+import { autoFit, faceFrame } from "./pose";
 import { Attire, fitAttire, collar } from "./Attire";
 import { Shirt } from "lucide-react";
 import { StudioText, registerFont, uploadFont } from "./lettering";
@@ -679,10 +679,19 @@ function resize(w, h, mode, x, y) {
       : mode === "Fit"
         ? Math.min(w / W, h / H)
         : Math.max(w / W, h / H);
+  transformPage(
+    w,
+    h,
+    scale,
+    ((w - W * scale) * x) / 100,
+    ((h - H * scale) * y) / 100,
+  );
+}
+function transformPage(w, h, scale, dx, dy) {
   for (const o of objects()) {
     o.set({
-      left: o.left * scale + ((w - W * scale) * x) / 100,
-      top: o.top * scale + ((h - H * scale) * y) / 100,
+      left: o.left * scale + dx,
+      top: o.top * scale + dy,
       scaleX: o.scaleX * scale,
       scaleY: o.scaleY * scale,
     });
@@ -691,10 +700,7 @@ function resize(w, h, mode, x, y) {
   guides = guides
     .map((g) => ({
       ...g,
-      at: Math.round(
-        g.at * scale +
-          (g.axis === "x" ? (w - W * scale) * x : (h - H * scale) * y) / 100,
-      ),
+      at: Math.round(g.at * scale + (g.axis === "x" ? dx : dy)),
     }))
     .filter((g) => g.at >= 0 && g.at <= (g.axis === "x" ? w : h));
   dimensions(w, h);
@@ -850,18 +856,45 @@ function App() {
     }
     fitAttire(item, W, H);
   }
+
+  const [idColor, setIdColor] = useState("#ffffff");
+  function cropID(w, h) {
+    if (!photoTarget) return resize(w, h, "Fill", 50, 50);
+    run(async () => {
+      canvas.discardActiveObject();
+      let frame;
+      try {
+        frame = await faceFrame(photoTarget, w, h);
+      } catch (error) {
+        console.warn(error);
+      }
+      loading = false;
+      if (!frame) {
+        if (w !== W || h !== H) resize(w, h, "Fill", 50, 50);
+        notify("No clear face found. Center the photo manually.");
+        return;
+      }
+      transformPage(w, h, frame.scale, frame.x, frame.y);
+      notify("Face centered · " + w + " × " + h + " px");
+    });
+  }
   function removeIDBackground() {
     run(async () => {
       const target = photoTarget;
-      const pic = await picture(await cut(target.base, 0));
-      target.original ??= { srcData: target.srcData, base: target.base };
-      target.base = pic.base;
-      target.srcData = pic.srcData;
-      grade(target, target.grade);
-      setBackdrop("#ffffff");
+      if (!target.original) {
+        const pic = await picture(await cut(target.base, 0));
+        target.original ??= { srcData: target.srcData, base: target.base };
+        target.base = pic.base;
+        target.srcData = pic.srcData;
+        grade(target, target.grade);
+      }
+      setBackdrop(idColor);
       loading = false;
       commit();
-      notify("ID background changed to white");
+      notify(
+        "ID background changed to " +
+          (idColor === "#ffffff" ? "white" : idColor),
+      );
     });
   }
   function applyAttire({ label, url }) {
@@ -2065,7 +2098,9 @@ function App() {
                 };
                 file.click();
               }}
-              resize={(w, h) => resize(w, h, "Fill", 50, 50)}
+              resize={cropID}
+              color={idColor}
+              setColor={setIdColor}
               sizes={sizes}
               print={() => D("Print sheet")}
               fit={() =>

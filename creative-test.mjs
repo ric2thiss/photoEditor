@@ -1,3 +1,4 @@
+import { PDFDocument } from "pdf-lib";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { readFile } from "node:fs/promises";
@@ -48,7 +49,36 @@ try {
   await p.locator(".home").waitFor({ state: "hidden" });
   await idle();
   await click("Attire");
-  await p.getByLabel("ID photo size").selectOption({ label: "2 × 2 in" });
+  if (process.argv[3]) {
+    for (const [label, w, h, count] of [
+      ["1 × 1 in", 300, 300, 8],
+      ["Passport · 35 × 45 mm", 413, 531, 5],
+      ["2 × 2 in", 600, 600, 2],
+    ]) {
+      await p.getByLabel("ID photo size").selectOption({ label });
+      await idle();
+      await p.getByText("Face centered · " + w + " × " + h + " px").waitFor();
+      const framed = await png();
+      assert.equal(framed.readUInt32BE(16), w);
+      assert.equal(framed.readUInt32BE(20), h);
+      await click("Print ID sheet");
+      await p.getByLabel("Copies on one sheet").selectOption(String(count));
+      assert.equal(await p.locator(".paperPreview image").count(), count);
+      const pdf = await PDFDocument.load(await download("Download PDF"));
+      assert.equal(pdf.getPageCount(), 1);
+      await click("Close");
+      console.log("Verified", label, count, "copies");
+    }
+    await click("Blue ID background");
+    await click("Apply ID background");
+    await p.getByText("ID background changed to #2472ce").waitFor();
+    await capture("Blue");
+    assert.equal(JSON.parse(await save()).background, "#2472ce");
+    await click("White ID background");
+  } else {
+    await p.getByLabel("ID photo size").selectOption({ label: "2 × 2 in" });
+    await idle();
+  }
   await click("Navy suit");
   if (process.argv[3]) {
     await p.getByText("Fitted to face and shoulders").waitFor();

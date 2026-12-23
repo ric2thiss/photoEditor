@@ -11,3 +11,10 @@ Photoreal transparent PNG isolated clothing overlay for placing onto an ID portr
 ### public/ivory.png
 
 Photoreal transparent PNG isolated clothing overlay for placing onto an ID portrait. women's tailored ivory blazer over a dark burgundy satin scoop neck blouse. Perfectly frontal symmetrical straight level shoulders from collar to mid chest. Invisible wearer. NO person, no head neck skin mannequin hanger or background, fully transparent inside neck opening, no visible inside back collar fabric. Both shoulder tips near left and right edges, garment fills entire width at bottom cropped flush to bottom edge. Top of collar near top edge. Square frame. Studio photography.
+## ID photo workflow
+
+In Attire, open one portrait and choose 1 × 1 inch, 2 × 2 inches or 35 × 45 mm passport size. The editor centers the eyes horizontally and places them 40% down the frame. Auto-crop face repeats this for the current canvas. The page and its layers move together, so use a dedicated ID page. If detection fails, check the crop manually. This is a framing aid and does not certify compliance with any issuing authority.
+
+Pick white, blue, red, gray or a custom color and apply the background. To print, choose Print ID sheet, select 4R or A4, then choose Copies on one sheet. The maximum accounts for margins and spacing. The individual size controls still allow mixed sizes and multiple sheets. Print at actual size.
+
+Run the portrait regression with a front-facing test image using `node creative-test.mjs http://localhost:5198 path/to/portrait.png`.

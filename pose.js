@@ -67,3 +67,26 @@ export async function autoFit(photo, item, collar) {
   item.setCoords();
   return true;
 }
+
+// Position the eye midpoint in page space. Keep the source pixels editable.
+export async function faceFrame(photo, w, h) {
+  const base = photo.original?.base || photo.base;
+  const points = await detect(base);
+  if (!points || [0, 2, 5, 9, 10].some((i) => points[i].visibility < 0.65))
+    return null;
+  const [a, b, c, d, e, f] = photo.calcTransformMatrix();
+  const eyes = [2, 5].map((i) => {
+    const x = points[i].x * base.width - photo.cropX - photo.width / 2;
+    const y = points[i].y * base.height - photo.cropY - photo.height / 2;
+    return { x: a * x + c * y + e, y: b * x + d * y + f };
+  });
+  const [l, r] = eyes;
+  const span = Math.hypot(l.x - r.x, l.y - r.y);
+  if (!(span > 0) || Math.abs(l.y - r.y) > span * 0.45) return null;
+  const scale = (h * (w === h ? 0.165 : 0.18)) / span;
+  return {
+    scale,
+    x: w / 2 - (scale * (l.x + r.x)) / 2,
+    y: h * 0.4 - (scale * (l.y + r.y)) / 2,
+  };
+}
