@@ -20,6 +20,7 @@ try {
   const download = async (name) => {
     const f = p.waitForEvent("download");
     await click(name);
+    if (name === "Save project") await click("Download .ricreates");
     return readFile(await (await f).path());
   };
   await p.setViewportSize({ width: 1280, height: 690 });

@@ -47,6 +47,7 @@ try {
   const save = async () => {
     const wait = p.waitForEvent("download");
     await click("Save project");
+    await click("Download .ricreates");
     return JSON.parse(await readFile(await (await wait).path())).layers.map(
       (l) => l.props,
     );

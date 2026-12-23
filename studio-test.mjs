@@ -79,6 +79,7 @@ try {
   await click("Page 1");
   const download = p.waitForEvent("download");
   await click("Save project");
+  await click("Download .ricreates");
   const file = await download;
   assert.match(file.suggestedFilename(), /\.ricreates$/);
   const doc = JSON.parse(await readFile(await file.path()));

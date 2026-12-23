@@ -32,6 +32,7 @@ try {
   const download = async (name) => {
     const wait = p.waitForEvent("download");
     await click(name);
+    if (name === "Save project") await click("Download .ricreates");
     return readFile(await (await wait).path());
   };
   const save = async () => JSON.parse(await download("Save project"));
@@ -107,6 +108,7 @@ try {
   );
   await drag(405, 400, "x", 400, 210);
   await click("Home");
+  await p.locator(".home").waitFor();
   const src = await p.evaluate(() => {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
@@ -155,6 +157,7 @@ try {
   const saved = await save();
   assert.equal(saved.layers[0].grade.gamma, 101);
   await click("Home");
+  await p.locator(".home").waitFor();
   await open(saved);
   assert.ok((await pixel())[0] > 180);
   assert.deepEqual(errors, []);

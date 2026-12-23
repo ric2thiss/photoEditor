@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import {
+  Check,
+  Palette,
   Settings,
   FolderOpen,
   ImagePlus,
@@ -131,7 +133,8 @@ export function Home({
                   <img src={preview} />
                   <span>{doc.title}</span>
                   <small>
-                    {doc.pages?.length || 1} page(s) ·{" "}
+                    {doc.pages?.length || 1}{" "}
+                    {doc.pages?.length > 1 ? "pages" : "page"} ·{" "}
                     {new Date(time).toLocaleDateString()}
                   </small>
                 </button>
@@ -280,7 +283,8 @@ const descriptions = {
   Theme: "Choose workspace colors",
   "Print sheet": "Arrange copies on photo paper",
   Export: "Export selected pages as images or a single PDF",
-  "Save project": "Download all pages and uploads",
+  Home: "Return to your recent projects",
+  "Save project": "Save locally or download an editable copy",
   Undo: "Reverse your last edit",
   Redo: "Restore an undone edit",
   Shortcuts: "View keyboard commands",
@@ -371,26 +375,103 @@ export function Hints() {
   }, []);
   return null;
 }
+const palette = [
+  ["White", "#ffffff"],
+  ["Ink", "#16203d"],
+  ["Blue", "#3446ed"],
+  ["Lilac", "#e4dcff"],
+  ["Blush", "#ffdbe7"],
+  ["Peach", "#ffdfbe"],
+  ["Mint", "#c2f3e0"],
+];
 export function CanvasFill({ value, onChange }) {
+  const [last, setLast] = useState(value || "#ffffff");
+  const color = value || last;
+  function choose(hex) {
+    setLast(hex);
+    onChange(hex);
+  }
   return (
     <div className="fillChoice" role="group" aria-label="Canvas background">
-      <strong>Canvas background</strong>
-      <button type="button" aria-pressed={!value} onClick={() => onChange("")}>
-        <span />
-        Transparent
-      </button>
-      <button
-        type="button"
-        aria-pressed={!!value}
-        onClick={() => onChange(value || "#ffffff")}
-      >
-        Color
-      </button>
+      <div className="fillHeading">
+        <div
+          className="fillPreview"
+          style={value ? { background: value } : undefined}
+        />
+        <div>
+          <strong>Canvas background</strong>
+          <small>
+            {value
+              ? palette.find(([, hex]) => hex === value)?.[0] || "Custom color"
+              : "Transparent"}
+          </small>
+        </div>
+      </div>
+      <div className="fillModes">
+        <button
+          type="button"
+          aria-pressed={!!value}
+          onClick={() => choose(color)}
+        >
+          <Palette />
+          Color
+        </button>
+        <button
+          type="button"
+          aria-pressed={!value}
+          onClick={() => onChange("")}
+        >
+          <span className="canvasChip" />
+          Transparent
+        </button>
+      </div>
+      <div className="fillSwatches">
+        {palette.map(([name, hex]) => (
+          <button
+            type="button"
+            key={hex}
+            aria-label={name}
+            title={name + " " + hex}
+            aria-pressed={value === hex}
+            onClick={() => choose(hex)}
+            style={{
+              background: hex,
+              color: ["Ink", "Blue"].includes(name) ? "white" : "#16203d",
+            }}
+          >
+            {value === hex && <Check />}
+          </button>
+        ))}
+        <label className="customSwatch" title="Choose a custom color">
+          <input
+            type="color"
+            aria-label="Canvas color"
+            value={color}
+            onChange={(e) => choose(e.target.value)}
+          />
+        </label>
+      </div>
       <input
-        type="color"
-        aria-label="Canvas color"
-        value={value || "#ffffff"}
-        onChange={(e) => onChange(e.target.value)}
+        className="fillHex"
+        type="text"
+        aria-label="Background hex color"
+        maxLength={7}
+        key={color}
+        defaultValue={color.toUpperCase()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            e.target.blur();
+          }
+        }}
+        onBlur={(e) => {
+          let hex = e.target.value.trim().replace(/^#/, "");
+          if (hex.length === 3) hex = [...hex].map((c) => c + c).join("");
+          if (/^[a-f0-9]{6}$/i.test(hex)) {
+            choose("#" + hex.toLowerCase());
+            e.target.value = "#" + hex.toUpperCase();
+          } else e.target.value = color.toUpperCase();
+        }}
       />
     </div>
   );

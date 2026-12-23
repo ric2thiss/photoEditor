@@ -17,6 +17,7 @@ try {
   const save = async () => {
     const wait = p.waitForEvent("download");
     await click("Save project");
+    await click("Download .ricreates");
     return JSON.parse(await readFile(await (await wait).path()));
   };
   await p.getByRole("button", { name: /Square post/ }).click();
@@ -78,6 +79,7 @@ try {
   await btn("Ungroup").waitFor();
   const saved = await save();
   await click("Home");
+  await p.locator(".home").waitFor();
   const open = p.waitForEvent("filechooser");
   await click("Open photo or project");
   await (

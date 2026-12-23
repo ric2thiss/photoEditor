@@ -1295,27 +1295,6 @@ main header button.brand {
   margin-left: auto;
   color: var(--muted);
 }
-.fillChoice {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin: 12px 0 18px;
-  font-size: 14px;
-}
-.fillChoice strong {
-  margin-right: 8px;
-  font-weight: 500;
-}
-.fillChoice button {
-  border: 1px solid var(--line);
-  background: var(--panel);
-}
-.fillChoice button[aria-pressed="true"] {
-  background: var(--active);
-  border-color: var(--accent, #748aff);
-}
-.fillChoice span,
 .canvasChip {
   background: repeating-conic-gradient(#ccc 0 25%, white 0 50%) 0/10px 10px;
   border: 1px solid #999;
@@ -1323,16 +1302,6 @@ main header button.brand {
   width: 18px;
   height: 18px;
   flex: none;
-}
-.fillChoice input[type="color"] {
-  width: 38px;
-  height: 34px;
-  padding: 2px;
-  cursor: pointer;
-}
-article .fillChoice strong {
-  width: 100%;
-  margin-bottom: 6px;
 }
 @media (max-width: 740px) {
   .bar .canvasLabel {
@@ -1622,4 +1591,401 @@ article .fillChoice strong {
   .bar .canvasLabel {
     display: none;
   }
+}
+main header button.brand {
+  margin-right: 4px;
+}
+.homeLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  background: var(--bg);
+  padding: 9px 11px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  margin-left: 6px;
+}
+.brand .homeLabel svg {
+  width: 16px;
+}
+.brand:hover .homeLabel {
+  background: var(--active);
+}
+.saveSummary {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  background: var(--bg);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.saveSummary strong {
+  font-size: 16px;
+}
+.saveSummary small {
+  font-size: 12px;
+  color: var(--muted);
+}
+article[aria-label="Save project"] p {
+  line-height: 1.5;
+  margin: 14px 0;
+}
+article[aria-label="Save project"] hr {
+  width: 100%;
+  margin: 20px 0 12px;
+}
+@media (max-width: 1170px) {
+  header .brand span {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .homeLabel {
+    margin: 0;
+    padding: 7px;
+  }
+  .brand img {
+    display: none;
+  }
+}
+@media (max-width: 455px) {
+  header .homeLabel svg,
+  header button[aria-label="Shortcuts"] {
+    display: none;
+  }
+  header .outline {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 360px) {
+  header button[aria-label="Theme"] {
+    display: none;
+  }
+  header button {
+    padding-inline: 5px;
+  }
+}
+.fillChoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 15px 18px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+.fillHeading,
+.fillModes,
+.fillSwatches,
+.customSwatch {
+  display: flex;
+  align-items: center;
+}
+.fillHeading {
+  margin-right: auto;
+  gap: 12px;
+}
+.fillHeading strong {
+  font-weight: 600;
+}
+.fillHeading small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.fillPreview {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #929bb866;
+  border-radius: 10px;
+  background: repeating-conic-gradient(#c9cfe1 0 25%, white 0 50%) 0/14px 14px;
+}
+.fillModes {
+  background: var(--bg);
+  padding: 4px;
+  gap: 3px;
+  border-radius: 12px;
+}
+.fillModes button {
+  gap: 7px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 10px 13px;
+}
+.fillModes button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--panel);
+  box-shadow: 0 1px 5px #17275921;
+}
+.fillModes button[aria-pressed="true"] svg {
+  color: var(--accent, #778afa);
+}
+.fillSwatches {
+  gap: 9px;
+  padding: 4px;
+}
+.fillSwatches button,
+.customSwatch {
+  position: relative;
+  border-radius: 50%;
+  height: 28px;
+  width: 28px;
+  padding: 0;
+  border: 1px solid #7881a244;
+  flex: none;
+}
+.fillSwatches button[aria-pressed="true"] {
+  outline: 2px solid var(--accent, #8193ff);
+  outline-offset: 2px;
+}
+.fillSwatches button:hover,
+.customSwatch:hover {
+  transform: translateY(-2px);
+}
+.customSwatch {
+  background: conic-gradient(
+    #ff627c,
+    #ffcb49,
+    #52d4a5,
+    #45abfe,
+    #865cfb,
+    #ff627c
+  );
+  overflow: hidden;
+  margin: 0;
+}
+.customSwatch:after {
+  content: "+";
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  place-items: center;
+  background: white;
+  color: #20314f;
+  border-radius: 50%;
+  font: bold 16px/1 Arial;
+  pointer-events: none;
+}
+.customSwatch input[type="color"] {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.customSwatch:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.fillChoice input.fillHex {
+  width: 91px;
+  margin: 0;
+  font:
+    14px Consolas,
+    monospace;
+  text-align: center;
+  padding: 10px 4px;
+  background: var(--panel);
+}
+article .fillChoice {
+  padding: 12px;
+  margin-top: 8px;
+  gap: 10px;
+}
+article .fillModes {
+  width: 100%;
+}
+article .fillModes button {
+  flex: 1;
+  padding: 8px;
+}
+article .fillSwatches {
+  width: 100%;
+  justify-content: space-between;
+  gap: 3px;
+}
+article .fillSwatches button,
+article .customSwatch {
+  width: 24px;
+  height: 24px;
+}
+article .fillChoice input.fillHex {
+  width: 100%;
+}
+@media (min-width: 871px) and (max-width: 1150px) {
+  .presets {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .presets button {
+    flex-direction: column;
+    text-align: center;
+    padding: 14px 4px;
+  }
+}
+@media (max-width: 1080px) {
+  .home .fillChoice {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .home .fillSwatches {
+    grid-column: 1;
+  }
+  .home .fillHex {
+    justify-self: end;
+  }
+}
+@media (max-width: 870px) {
+  .presets button:last-child {
+    grid-column: 1/-1;
+    justify-content: center;
+    flex-direction: row;
+    text-align: left;
+  }
+}
+@media (max-width: 600px) {
+  .home .fillChoice {
+    grid-template-columns: 1fr auto;
+    padding: 14px;
+    gap: 12px 5px;
+  }
+  .home .fillHeading {
+    gap: 7px;
+    font-size: 13px;
+  }
+  .home .fillPreview {
+    width: 32px;
+    height: 34px;
+  }
+  .home .fillModes,
+  .home .fillSwatches {
+    grid-column: 1/-1;
+  }
+  .home .fillModes button {
+    flex: 1;
+    padding: 9px 4px;
+  }
+  .home .fillSwatches {
+    justify-content: space-between;
+    gap: 3px;
+  }
+  .home .fillChoice input.fillHex {
+    grid-row: 1;
+    grid-column: 2;
+    width: 76px;
+    font-size: 13px;
+  }
+  .home .fillSwatches button,
+  .home .customSwatch {
+    width: 25px;
+    height: 25px;
+  }
+  .home .hero .row {
+    gap: 8px;
+  }
+  .home .hero button {
+    font-size: 13px;
+    gap: 6px;
+    flex: 1;
+  }
+}
+.textTools .fontCurrent,
+.textPresets button,
+.fontList button {
+  width: 100%;
+  justify-content: space-between;
+  white-space: normal;
+  text-align: left;
+}
+.textTools .fontCurrent,
+.textPresets button {
+  padding: 12px;
+  border: 1px solid var(--line);
+  font-size: 18px;
+  margin-bottom: 7px;
+}
+.textPresets button:first-child {
+  font-size: 22px;
+}
+.textPresets button:nth-child(3) {
+  font-size: 15px;
+}
+.textPresets button:last-child {
+  font-size: 26px;
+}
+.fontMenu {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px;
+  margin-bottom: 10px;
+}
+.fontMenu input[type="search"] {
+  margin: 0 0 7px;
+}
+.fontList {
+  max-height: 245px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.fontList small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 7px;
+}
+.fontList button {
+  font-size: 18px;
+}
+.fontList button[aria-pressed="true"],
+.formatRow button[aria-pressed="true"],
+.highlighter button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent, #8193ff);
+}
+.textFields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.textFields label {
+  display: block;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.textFields input[type="color"],
+.textFields input[type="number"],
+.highlighter input[type="color"] {
+  height: 36px;
+  margin: 5px 0 9px;
+  color: var(--text);
+  padding: 6px;
+}
+.formatRow,
+.highlighter {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: 4px 0 12px;
+}
+.formatRow button {
+  flex: 1;
+  padding: 9px 3px;
+  border: 1px solid var(--line);
+}
+.highlighter {
+  gap: 9px;
+}
+.highlighter input[type="color"] {
+  margin: 0;
 }

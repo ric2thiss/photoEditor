@@ -66,6 +66,7 @@ try {
   await check(blue);
   const wait = p.waitForEvent("download");
   await click("Save project");
+  await click("Download .ricreates");
   const data = await readFile(await (await wait).path());
   async function verify() {
     await check(blue);
@@ -91,6 +92,7 @@ try {
   await p.locator(".recents img").click();
   await verify();
   await click("Home");
+  await p.locator(".home").waitFor();
   const open = p.waitForEvent("filechooser");
   await click("Open photo or project");
   await (

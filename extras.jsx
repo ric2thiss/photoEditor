@@ -37,7 +37,10 @@ export const shortcuts = {
   Zoom: "Ctrl + wheel or + / −",
   "Open / save": "Ctrl + O / S",
   "Undo / redo": "Ctrl + Z / Y",
-  "Delete layer": "Delete",
+  "Delete layer": "Delete / Backspace",
+  Bold: "Ctrl + B",
+  Italic: "Ctrl + I",
+  Underline: "Ctrl + U",
   "Cancel / clear": "Esc",
   Shortcuts: "?",
 };

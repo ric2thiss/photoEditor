@@ -1,5 +1,6 @@
+import { TextTools, loadFont, textToggle } from "./TextTools";
 import { GuideOverlay, GuidePanel, readGuides } from "./Guides";
-import { Ruler, Grid2X2 } from "lucide-react";
+import { House, HardDrive, Ruler, Grid2X2 } from "lucide-react";
 import { Tones } from "./Tones.jsx";
 import { Arrange, arrange, installSnapping } from "./Arrange";
 import { packHistory, unpackHistory } from "./history";
@@ -191,7 +192,7 @@ function save(url, name) {
   a.click();
 }
 const layerProps =
-  "left top width height scaleX scaleY angle flipX flipY opacity visible fill stroke strokeWidth fontFamily fontSize fontWeight textAlign text rx ry label cropX cropY globalCompositeOperation skewX skewY";
+  "left top width height scaleX scaleY angle flipX flipY opacity visible fill stroke strokeWidth fontFamily fontSize fontWeight fontStyle underline linethrough charSpacing lineHeight textBackgroundColor paintFirst textAlign text rx ry label cropX cropY globalCompositeOperation skewX skewY";
 let guides = [];
 function changeGuides(next) {
   guides = next;
@@ -375,7 +376,14 @@ function persist() {
   };
   saving = saving
     .then(() => records("put", row))
-    .catch(() => notify("Local save failed. Download a project copy."));
+    .then(() => true)
+    .catch(() => {
+      notify(
+        "Couldn’t save in this browser. Download a .ricreates copy to keep your edits.",
+      );
+      return false;
+    });
+  return saving;
 }
 function schedule() {
   clearTimeout(timer);
@@ -539,7 +547,10 @@ async function loadLayers(doc) {
         grade(o, l.grade || {});
         return o.set(p);
       }
-      if (l.type === "textbox") return new Textbox(p.text, p);
+      if (l.type === "textbox") {
+        await loadFont(p.fontFamily);
+        return new Textbox(p.text, p);
+      }
       if (l.type === "path") return new Path(l.path, p);
       const Shape = { rect: Rect, triangle: Triangle, ellipse: Ellipse }[
         l.type
@@ -822,7 +833,7 @@ function App() {
     commit();
   }
   function remove() {
-    if (o) {
+    if (selected() && !selected().isEditing) {
       const items = selectionItems();
       canvas.discardActiveObject();
       canvas.remove(...items);
@@ -984,6 +995,14 @@ function App() {
 
     window.onkeydown = (e) => {
       if (home && !dialog) return;
+      if (!home && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (!loading && !dialog) {
+          selected()?.exitEditing?.();
+          D("Save project");
+        }
+        return;
+      }
       if (e.key === "Escape") {
         setPoints([]);
         D("");
@@ -997,6 +1016,21 @@ function App() {
         e.target.matches("input:not([type=range]),select,textarea")
       )
         return;
+      if (e.isComposing || e.target.isContentEditable) return;
+      if (["Delete", "Backspace"].includes(e.key)) {
+        if (
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          !e.shiftKey &&
+          selected() &&
+          !e.target.matches("input,select,textarea")
+        ) {
+          e.preventDefault();
+          if (!e.repeat) remove();
+        }
+        return;
+      }
       const key = e.key.toUpperCase();
       if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (key === "R") return toggleRulers();
@@ -1009,6 +1043,18 @@ function App() {
         return;
       }
       if (e.ctrlKey || e.metaKey) {
+        if (
+          o?.type === "textbox" &&
+          ["B", "I", "U"].includes(key) &&
+          !e.altKey &&
+          !e.shiftKey
+        ) {
+          e.preventDefault();
+          change(
+            textToggle(o, { B: "Bold", I: "Italic", U: "Underline" }[key]),
+          );
+          return;
+        }
         if (e.code === "Semicolon") {
           e.preventDefault();
           if (guides.length) {
@@ -1029,14 +1075,12 @@ function App() {
           return;
         }
 
-        if (["z", "y", "s", "o"].includes(e.key.toLowerCase())) {
+        if (["z", "y", "o"].includes(e.key.toLowerCase())) {
           e.preventDefault();
-          if (key === "S") project();
-          else if (key === "O") pick(false);
+          if (key === "O") pick(false);
           else historyMove(e.key === "z" && !e.shiftKey);
         }
-      } else if (e.key === "Delete" && selected()) remove();
-      else if (!e.altKey) {
+      } else if (!e.altKey) {
         const t = Object.keys(keys).find((t) => keys[t] === key);
         if (t) panel(t);
         else
@@ -1068,7 +1112,28 @@ function App() {
     canvas.requestRenderAll();
     canvas.calcOffset();
   }, [zoom, W, H, loading]);
-  function project() {
+  function saveLocal(returnHome = false) {
+    run(async () => {
+      const saved = await persist();
+      if (!saved) {
+        if (
+          !returnHome ||
+          !window.confirm(
+            "Local saving failed. Leave for Home and discard unsaved changes? Cancel to stay and download a copy.",
+          )
+        )
+          return;
+      }
+      D("");
+      if (returnHome) {
+        clearTimeout(timer);
+        id = null;
+        setHome(true);
+      } else
+        notify("Saved locally. Find this project in Home → Recent projects.");
+    });
+  }
+  function downloadProject() {
     const link = URL.createObjectURL(
       new Blob([JSON.stringify(documentData())], { type: "application/json" }),
     );
@@ -1286,14 +1351,14 @@ function App() {
           className="brand"
           aria-label="Home"
           title="Save locally and return home"
-          onClick={() => {
-            persist();
-            id = null;
-            setHome(true);
-          }}
+          onClick={() => saveLocal(true)}
         >
           <img width="30" src="/icon.svg" />
           <span>Ricreates</span>
+          <strong className="homeLabel">
+            <House />
+            Home
+          </strong>
         </button>
         <button onClick={() => D("File")}>
           File
@@ -1332,8 +1397,9 @@ function App() {
         <i />
         <button
           className="outline"
-          onClick={project}
-          title="Download editable project"
+          onClick={() => D("Save project")}
+          aria-label="Save project"
+          title="Save locally or download a .ricreates copy"
         >
           <Save />
           <span>Save project</span>
@@ -1573,6 +1639,12 @@ function App() {
         <div className="scroll">
           {(o || clipboard) && (
             <div className="selectionActions">
+              {o?.type === "textbox" && tool !== "Text" && (
+                <button onClick={() => panel("Text")}>
+                  <Type />
+                  Format text
+                </button>
+              )}
               {o instanceof ActiveSelection && (
                 <button className="solid" onClick={groupItems}>
                   Group
@@ -1766,63 +1838,37 @@ function App() {
             </>
           )}
           {tool === "Text" && (
-            <>
-              <button
-                className="solid wide"
-                onClick={() => {
-                  let t = new Textbox("Your text", {
-                    width: W * 0.6,
-                    fontSize: W / 10,
-                    fontFamily: "Arial",
-                    fill: color,
-                    textAlign: "center",
-                  });
-                  add(t, "Text");
-                  t.enterEditing();
-                  t.selectAll();
-                }}
-              >
-                <Plus />
-                Add text
-              </button>
-              {ink}
-              {o?.type === "textbox" && (
-                <>
-                  <select
-                    value={o.fontFamily}
-                    onChange={(e) => change({ fontFamily: e.target.value })}
-                  >
-                    {[
-                      "Arial",
-                      "Georgia",
-                      "Impact",
-                      "Courier New",
-                      "Verdana",
-                    ].map((f) => (
-                      <option key={f}>{f}</option>
-                    ))}
-                  </select>
-                  <Slider
-                    name="Font size"
-                    value={o.fontSize}
-                    min={1}
-                    max={Math.max(300, W / 2)}
-                    onChange={(n) => change({ fontSize: n })}
-                  />
-                  <button
-                    className="outline"
-                    onClick={() =>
-                      change({
-                        fontWeight: o.fontWeight === "bold" ? "normal" : "bold",
-                      })
-                    }
-                  >
-                    Bold
-                  </button>
-                </>
-              )}
-              <p>Double-click text on the canvas to edit it.</p>
-            </>
+            <TextTools
+              text={o?.type === "textbox" ? o : null}
+              color={color}
+              setColor={C}
+              maxSize={Math.max(300, W / 2)}
+              finish={commit}
+              change={(p, live) => {
+                if (selected() !== o) return;
+                if (o.isEditing) o.exitEditing();
+                if (live) {
+                  o.set(p);
+                  o.setCoords();
+                  canvas.requestRenderAll();
+                  refresh();
+                } else change(p);
+              }}
+              create={async (text, fontFamily, scale, fontWeight) => {
+                await loadFont(fontFamily);
+                const t = new Textbox(text, {
+                  width: W * 0.75,
+                  fontSize: Math.max(1, Math.round(Math.min(W, H * 2) * scale)),
+                  fontFamily,
+                  fontWeight,
+                  fill: color,
+                  textAlign: "center",
+                });
+                add(t, "Text");
+                t.enterEditing();
+                t.selectAll();
+              }}
+            />
           )}
           {tool === "Shapes" && (
             <>
@@ -2160,6 +2206,9 @@ function App() {
           }}
         >
           <article
+            role="dialog"
+            aria-modal="true"
+            aria-label={dialog}
             className={
               dialog === "Crop photo"
                 ? "cropDialog"
@@ -2218,8 +2267,40 @@ function App() {
             {dialog === "Print sheet" && (
               <PrintSheet canvas={canvas} title={title} />
             )}
+            {dialog === "Save project" && (
+              <>
+                <div className="saveSummary">
+                  <strong>{title}</strong>
+                  <small>
+                    {pages.length} {pages.length === 1 ? "page" : "pages"} ·
+                    Includes layers and edit history
+                  </small>
+                </div>
+                <p>
+                  Ricreates autosaves in this browser. Open{" "}
+                  <bdi>Home → Recent projects</bdi> to continue editing.
+                </p>
+                <button autoFocus className="solid" onClick={() => saveLocal()}>
+                  <HardDrive />
+                  Save locally
+                </button>
+                <hr />
+                <p>
+                  Keep an editable backup or move your project to another
+                  device.
+                </p>
+                <button className="outline" onClick={downloadProject}>
+                  <Download />
+                  Download .ricreates
+                </button>
+              </>
+            )}
             {dialog === "File" && (
               <>
+                <button onClick={() => saveLocal(true)}>
+                  <House />
+                  Back to Home
+                </button>
                 <button onClick={() => modal("New document")}>
                   <FilePlus />
                   New document
@@ -2232,9 +2313,9 @@ function App() {
                   <ImagePlus />
                   Add image layer
                 </button>
-                <button onClick={project}>
+                <button onClick={() => D("Save project")}>
                   <Save />
-                  Save project (.ricreates)
+                  Save project
                 </button>
                 <button onClick={() => D("Export")}>
                   <FileImage />

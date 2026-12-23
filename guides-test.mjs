@@ -25,6 +25,7 @@ try {
   const download = async (name) => {
     const wait = p.waitForEvent("download");
     await click(name);
+    if (name === "Save project") await click("Download .ricreates");
     return readFile(await (await wait).path());
   };
   const save = async () => JSON.parse(await download("Save project"));
@@ -123,6 +124,7 @@ try {
   await click("Close");
   const data = await download("Save project");
   await click("Home");
+  await p.locator(".home").waitFor();
   const chooser = p.waitForEvent("filechooser");
   await click("Open photo or project");
   await (
