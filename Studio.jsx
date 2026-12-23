@@ -337,7 +337,7 @@ export function Hints() {
       const key =
         (!el.closest(".home,article") || name === "Close") && bindings[name];
       const info = canvas
-        ? "Drag a corner to resize · Double-click a photo to crop"
+        ? "Drag corners to resize · Double-click photos to crop · Alt-drag to bypass snapping"
         : el.matches("[type=range]")
           ? name + " · Arrow keys to adjust, double-click to reset"
           : descriptions[name] || el.title || name;

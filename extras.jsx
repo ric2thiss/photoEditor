@@ -14,6 +14,7 @@ export const keys = {
 };
 export const shortcuts = {
   ...keys,
+  "Bypass snapping":"Alt + drag",
   "Multiple selection": "Drag / Shift-click",
   "Select all": "Ctrl + A",
   Group: "Ctrl + G",

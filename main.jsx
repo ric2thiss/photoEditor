@@ -1,3 +1,4 @@
+import { Arrange, arrange, installSnapping } from "./Arrange";
 import { packHistory, unpackHistory } from "./history";
 import { CanvasFill } from "./Studio";
 import { PagePicker, exportPages } from "./PageExport";
@@ -246,6 +247,14 @@ function selectItems(items) {
     );
   canvas.requestRenderAll();
   refresh();
+}
+function arrangeSelection(axis, fraction) {
+  const items = selectionItems();
+  if (items.length < (fraction === undefined ? 3 : 2)) return;
+  canvas.discardActiveObject();
+  const changed = arrange(items, axis, fraction, axis === "x" ? W : H);
+  selectItems(items);
+  if (changed) commit();
 }
 function groupItems() {
   const items = selectionItems();
@@ -838,6 +847,11 @@ function App() {
       selectionBorderColor: "#394cff",
     });
     canvas.freeDrawingBrush = new PencilBrush(canvas);
+    installSnapping(
+      canvas,
+      document.querySelector(".snapGuides"),
+      () => zoomLevel,
+    );
     canvas.on("object:modified", commit);
     canvas.on("path:created", (e) => {
       e.path.label = "Brush stroke";
@@ -1402,6 +1416,10 @@ function App() {
             style={{ pointerEvents: hand ? "none" : "auto" }}
           >
             <canvas id="art" />
+            <div className="snapGuides" aria-hidden="true">
+              <span hidden />
+              <span hidden />
+            </div>
             {tool === "Select" && img && (
               <Outline
                 w={W}
@@ -1526,6 +1544,9 @@ function App() {
                 <Icon label="Delete selected" icon={Trash2} onClick={remove} />
               )}
             </div>
+          )}
+          {o instanceof ActiveSelection && (
+            <Arrange count={o.size()} apply={arrangeSelection} />
           )}
           {tool === "Layers" && (
             <p>

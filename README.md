@@ -8,6 +8,8 @@ Use Node 22.16 or newer. Run `npm ci` and `npm run dev`, then open the localhost
 
 ## Editing
 
+- Select two or more layers to align their edges or centers in the side panel. With three or more, use Horizontal or Vertical to equalize gaps. Drag near the page center, page edges, or another object’s edges or center to snap. Hold Alt while dragging for free placement.
+
 - In Move mode, drag from empty canvas space or Shift-click objects or layer rows to select several. Ctrl+A selects visible foreground layers. Group with Ctrl+G and ungroup with Ctrl+Shift+G. Copy with Ctrl+C, switch pages and use Ctrl+V. The side panel also has Copy and Paste buttons. Copied layers stay editable within the open project.
 
 - Choose a preset or custom size on Home, open a project, or edit a photo. Paste, drop, or import photos in Uploads. Drag corners to resize, double-click photos to crop, and drag rows in Layers to reorder. Use the page strip to add, copy, switch or delete pages. Choose a color or transparency on Home or via Background in the toolbar. Click blank workspace to deselect. Each page retains up to 40 states including the current one, with undo and redo saved locally and in .ricreates files.
