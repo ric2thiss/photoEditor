@@ -8,6 +8,8 @@ Use Node 22.16 or newer. Run `npm ci` and `npm run dev`, then open the localhost
 
 ## Editing
 
+- Align a single layer or group to the canvas with the six alignment buttons. While dragging, pink labels show edge gaps in canvas pixels to neighbors in the same row or column. Blue labels mark equal spacing between neighbors or at the end of a row or column.
+- In Adjust, open Levels & Curves for black point, gamma and white point controls. Adjust a five-point curve for RGB or an individual color channel. The graph shows a sampled source histogram. These settings remain editable in saved projects.
 - Select two or more layers to align their edges or centers in the side panel. With three or more, use Horizontal or Vertical to equalize gaps. Drag near the page center, page edges, or another object’s edges or center to snap. Hold Alt while dragging for free placement.
 
 - In Move mode, drag from empty canvas space or Shift-click objects or layer rows to select several. Ctrl+A selects visible foreground layers. Group with Ctrl+G and ungroup with Ctrl+Shift+G. Copy with Ctrl+C, switch pages and use Ctrl+V. The side panel also has Copy and Paste buttons. Copied layers stay editable within the open project.

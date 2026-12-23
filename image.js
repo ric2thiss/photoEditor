@@ -1,3 +1,4 @@
+import { toneTables } from "./tones";
 import mjs from "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs?url";
 import wasmURL from "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm?url";
 export function surface(w, h) {
@@ -24,6 +25,7 @@ export function paint(img, values = {}) {
     ctx = surface(w, y);
   if (r) ctx.filter = "blur(" + r / 5 + "px)";
   ctx.drawImage(img, 0, 0);
+  const tables = toneTables(values);
   const frame = ctx.getImageData(0, 0, w, y),
     d = frame.data,
     k = 2 ** (e / 50),
@@ -46,6 +48,12 @@ export function paint(img, values = {}) {
     d[j + 1] = light + (G - l) * sat - i * 0.5;
     d[j + 2] = light + (B - l) * sat - t * 0.6 + i * 0.2;
   }
+  if (tables)
+    for (let j = 0; j < d.length; j += 4) {
+      d[j] = tables[0][d[j]];
+      d[j + 1] = tables[1][d[j + 1]];
+      d[j + 2] = tables[2][d[j + 2]];
+    }
   ctx.putImageData(frame, 0, 0);
   if (g) {
     ctx.filter = "none";

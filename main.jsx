@@ -1,3 +1,4 @@
+import { Tones } from "./Tones.jsx";
 import { Arrange, arrange, installSnapping } from "./Arrange";
 import { packHistory, unpackHistory } from "./history";
 import { CanvasFill } from "./Studio";
@@ -250,7 +251,7 @@ function selectItems(items) {
 }
 function arrangeSelection(axis, fraction) {
   const items = selectionItems();
-  if (items.length < (fraction === undefined ? 3 : 2)) return;
+  if (items.length < (fraction === undefined ? 3 : 1)) return;
   canvas.discardActiveObject();
   const changed = arrange(items, axis, fraction, axis === "x" ? W : H);
   selectItems(items);
@@ -1545,14 +1546,20 @@ function App() {
               )}
             </div>
           )}
-          {o instanceof ActiveSelection && (
-            <Arrange count={o.size()} apply={arrangeSelection} />
+          {o && (
+            <Arrange
+              count={o instanceof ActiveSelection ? o.size() : 1}
+              apply={arrangeSelection}
+            />
           )}
           {tool === "Layers" && (
             <p>
               Drag over objects on the canvas or Shift-click to select multiple
               layers.
             </p>
+          )}
+          {tool === "Adjust" && img && (
+            <Tones img={img} update={(g) => grade(img, g)} commit={commit} />
           )}
           {tool === "Adjust" &&
             (img

@@ -1369,7 +1369,7 @@ article .fillChoice strong {
   bottom: 0;
   width: 1px;
 }
-.snapGuides span:last-child {
+.snapGuides span:nth-child(2) {
   left: 0;
   right: 0;
   height: 1px;
@@ -1402,4 +1402,67 @@ article .fillChoice strong {
 }
 .arrange button:hover:not(:disabled) {
   background: var(--active);
+}
+.gapMeasure {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  background: #c6158d;
+  color: #8a095f;
+}
+.gapMeasure.x {
+  height: 2px;
+}
+.gapMeasure.y {
+  width: 2px;
+}
+.gapMeasure output {
+  position: absolute;
+  white-space: nowrap;
+  background: currentColor;
+  font:
+    600 11px/16px "Segoe UI",
+    sans-serif;
+  color: white;
+  background: #96106d;
+  padding: 1px 5px;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px #fff9;
+}
+.gapMeasure.x output {
+  bottom: 5px;
+}
+.gapMeasure.y output {
+  left: 5px;
+}
+.gapMeasure.equal,
+.gapMeasure.equal output {
+  background: #1260dc;
+}
+.toneGraph {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  background: #171d33;
+  border-radius: 8px;
+  touch-action: none;
+  cursor: ns-resize;
+}
+.toneGraph circle {
+  cursor: grab;
+}
+.toneTools {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin: 8px 0;
+}
+.toneTools button {
+  border: 1px solid var(--line);
+  padding: 7px;
+  flex: 1;
+}
+.toneTools .active {
+  background: #3446ed;
+  color: white;
 }
