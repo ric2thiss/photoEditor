@@ -1,3 +1,4 @@
+import Apps from './Apps.jsx'
 import { autoFit, faceFrame } from "./pose";
 import { Attire, fitAttire, collar } from "./Attire";
 import { Shirt } from "lucide-react";
@@ -1501,6 +1502,7 @@ function App() {
             Home
           </strong>
         </button>
+        <Apps />
         <button onClick={() => D("File")}>
           File
           <ChevronDown />

@@ -1,3 +1,4 @@
+import Apps from './Apps.jsx'
 import React, { useState, useEffect } from "react";
 import {
   Check,
@@ -71,6 +72,7 @@ export function Home({
           <Keyboard />
           Shortcuts
         </button>
+        <Apps />
         <button onClick={() => modal("Settings")}>
           <Settings />
           Settings
